@@ -36,7 +36,7 @@ PHT = timezone(timedelta(hours=8))
 DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 GUILD_ID = os.environ.get("GUILD_ID", "")
 ADMIN_IDS = {x.strip() for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip()}
-ADMIN_USER = os.environ.get("ADMIN_USER", "Defi")
+ADMIN_USER = os.environ.get("ADMIN_USER", "Manok")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 SESSION_SECRET = (os.environ.get("SESSION_SECRET") or secrets.token_hex(32)).encode()
 GH_TOKEN = os.environ.get("GH_TOKEN", "")
