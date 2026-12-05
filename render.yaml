@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: amn-license
+    name: tagapaslang-menu
     runtime: docker
     plan: free
     healthCheckPath: /health

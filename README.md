@@ -1,4 +1,4 @@
-# Amanamin License
+# Tagapaslang Menu
 Discord bot + live license API + admin panel (single Python service).
 
 ## Env vars

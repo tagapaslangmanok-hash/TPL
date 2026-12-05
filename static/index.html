@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Amanamin License</title>
+<title>Tagapaslang Menu</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 85% 0%,#2a0f2e 0%,#09090b 45%,#050505 100%);color:#e8e8ec;font:13px/1.4 -apple-system,Segoe UI,Inter,sans-serif}
@@ -57,8 +57,8 @@ label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
 <div class="wrap">
   <header>
     <div class="brand">
-      <div class="logo-box"><span>AMN</span></div>
-      <div><h1>Amanamin License</h1><div class="sub">Lumuhod kayo kay Brent A.K.A AMA</div></div>
+      <div class="logo-box"><span>TGP</span></div>
+      <div><h1>Tagapaslang Menu</h1><div class="sub">Lumuhod kayo kay Brent A.K.A AMA</div></div>
     </div>
     <div class="online"><span class="dot" id="dot"></span><span id="onl">connecting…</span></div>
   </header>
@@ -89,10 +89,18 @@ label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
     </div>
 
     <div class="card right">
+      <div id="accts" style="display:none">
+        <h2>Accounts</h2>
+        <div id="ulist" style="margin-bottom:8px"></div>
+        <input class="field" id="nu" placeholder="New admin username">
+        <input class="field" id="np" type="password" placeholder="Password (min 6)" style="margin-top:8px">
+        <button class="field" style="margin-top:8px;width:100%" id="nadd">Add admin</button>
+        <div class="sec"></div>
+      </div>
       <h2>Endpoints</h2>
       <p>dikoalam /keys.json — fields: key, machokey, user, expires, license. Live, walang delay. Basta pogi ako Tanginga.</p>
       <label>Validate a key</label>
-      <input class="field" id="vkey" placeholder="AMN-XXX-XXXX-XXXX">
+      <input class="field" id="vkey" placeholder="TGP-XXX-XXXX-XXXX">
       <button class="field" style="margin-top:10px;width:100%" id="val">Validate</button>
       <div class="box" id="vout" style="margin-top:10px;display:none"></div>
       <label>Generated key</label>
@@ -123,11 +131,11 @@ async function api(path,body){
   if(!r.ok)throw Object.assign(new Error(j.error||r.statusText),{status:r.status});
   return j;
 }
-function showLogin(){admin=null;$('login').style.display='grid';$('who').textContent='';$('sess').textContent='—'}
-function setAdmin(u){admin=u;$('login').style.display='none';
+function showLogin(){admin=null;$('accts').style.display='none';$('login').style.display='grid';$('who').textContent='';$('sess').textContent='—'}
+function setAdmin(u,role){admin=u;$('accts').style.display=role==='owner'?'block':'none';if(role==='owner')loadUsers();$('login').style.display='none';
   $('who').textContent='';$('who').append('Logged in as '+u);
   const a=document.createElement('a');a.textContent='logout';a.onclick=async()=>{await api('/api/logout',{});showLogin()};$('who').append(a);
-  $('sess').textContent=u}
+  $('sess').textContent=u+' ('+role+')'}
 function td(text,cls){const t=document.createElement('td');if(cls)t.className=cls;t.textContent=text;return t}
 async function loadRows(){
   if(!admin)return;
@@ -144,6 +152,15 @@ async function loadRows(){
     a.append(r);tr.append(a);tb.append(tr);
   }
 }
+async function loadUsers(){
+  const list=await api('/api/users');const box=$('ulist');box.textContent='';
+  for(const u of list){const r=document.createElement('div');r.className='box';r.style.marginBottom='6px';r.style.display='flex';r.style.justifyContent='space-between';
+    r.append(u.name+' · '+u.role);
+    if(u.name!==admin){const x=document.createElement('a');x.textContent='remove';x.style.cssText='color:#ff7b86;cursor:pointer';
+      x.onclick=async()=>{if(confirm('Remove '+u.name+'?')){await api('/api/users/del',{name:u.name});loadUsers()}};r.append(x)}
+    box.append(r)}
+}
+$('nadd').onclick=async()=>{try{await api('/api/users/add',{name:$('nu').value,password:$('np').value});$('nu').value=$('np').value='';loadUsers()}catch(e){alert(e.message)}};
 async function loadRaw(){
   try{const r=await fetch('/keys.json',{cache:'no-store'});$('raw').textContent=JSON.stringify(await r.json(),null,2);
     $('dot').className='dot';
@@ -164,12 +181,12 @@ $('val').onclick=async()=>{
   o.textContent=j.status==='Not found'?'✖ Not found':((j.valid?'✔ Valid':'✖ '+j.status)+'\nPlan: '+j.plan+'\nUser: '+(j.user||'—')+'\nExpires: '+(j.expires||'—'));
 };
 async function doLogin(){
-  try{const j=await api('/api/login',{user:$('lu').value,password:$('lp').value});$('err').textContent='';$('lp').value='';setAdmin(j.user);refresh()}
+  try{const j=await api('/api/login',{user:$('lu').value,password:$('lp').value});$('err').textContent='';$('lp').value='';setAdmin(j.user,j.role);refresh()}
   catch(e){$('err').textContent=e.message}
 }
 $('lgo').onclick=doLogin;$('lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};
 (async()=>{
-  try{const m=await api('/api/me');m.user?setAdmin(m.user):showLogin()}catch(e){showLogin()}
+  try{const m=await api('/api/me');m.user?setAdmin(m.user,m.role):showLogin()}catch(e){showLogin()}
   refresh();setInterval(refresh,4000);   // live: re-poll every 4s
 })();
 </script>

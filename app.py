@@ -1,4 +1,4 @@
-"""Amanamin License - Discord bot + live key API + admin panel (one process).
+"""Tagapaslang Menu - License - Discord bot + live key API + admin panel (one process).
 
 Endpoints
   GET  /                 admin panel (login required for actions)
@@ -69,7 +69,7 @@ def gen_license(days):
     tag = "LFT" if not days else ("DLY" if days < 30 else "MTH")
     a = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"
     part = lambda: "".join(secrets.choice(a) for _ in range(4))
-    return f"AMN-{tag}-{part()}-{part()}"
+    return f"TGP-{tag}-{part()}-{part()}"
 
 
 # --------------------------------------------------------------------------- store
@@ -79,6 +79,7 @@ class Store:
     def __init__(self):
         self.licenses = []
         self.imports = []
+        self.users = {}
         self.lock = asyncio.Lock()
         self.dirty = asyncio.Event()
         self.can_push = False
@@ -92,6 +93,7 @@ class Store:
         try:
             d = json.loads(self._file().read_text("utf-8"))
             self.licenses, self.imports = d["licenses"], d["imports"]
+            self.users = d.get("users", {})
             return True
         except Exception:
             return False
@@ -99,7 +101,7 @@ class Store:
     def _save_local(self):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         tmp = self._file().with_suffix(".tmp")
-        tmp.write_text(json.dumps({"licenses": self.licenses, "imports": self.imports}, indent=2), "utf-8")
+        tmp.write_text(self.dump(), "utf-8")
         os.replace(tmp, self._file())
 
     async def load(self, session):
@@ -112,6 +114,7 @@ class Store:
             if status == 200:
                 d = json.loads(body)
                 self.licenses, self.imports = d["licenses"], d["imports"]
+                self.users = d.get("users", {})
                 self._save_local()
                 self.can_push = True
                 print("[store] restored database from GitHub backup")
@@ -125,6 +128,25 @@ class Store:
         self.can_push = True
         self._save_local()
         print("[store] fresh database (seeded)")
+
+    def dump(self):
+        return json.dumps({"licenses": self.licenses, "imports": self.imports, "users": self.users}, indent=2)
+
+    # -- accounts
+    @staticmethod
+    def _hash(pw, salt):
+        return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
+
+    def set_user(self, name, pw, role):
+        salt = secrets.token_hex(16)
+        self.users[name.lower()] = {"name": name, "salt": salt, "hash": self._hash(pw, salt), "role": role}
+
+    def check_user(self, name, pw):
+        u = self.users.get(name.lower())
+        if not u:
+            self._hash(pw, "00" * 16)  # constant-ish timing
+            return None
+        return u if hmac.compare_digest(self._hash(pw, u["salt"]), u["hash"]) else None
 
     # -- github helpers
     def _h(self):
@@ -166,8 +188,7 @@ class Store:
                 if GH_KEYS_REPO:
                     await self.gh_put(GH_KEYS_REPO, "keys.json", self.keys_json())
                 if GH_DATA_REPO:
-                    await self.gh_put(GH_DATA_REPO, "db.json",
-                                      json.dumps({"licenses": self.licenses, "imports": self.imports}, indent=2))
+                    await self.gh_put(GH_DATA_REPO, "db.json", self.dump())
             except Exception as e:
                 print("[gh] sync error", e)
                 self.dirty.set()
@@ -261,7 +282,12 @@ def read_token(tok):
 
 
 def session_user(req):
-    return read_token(req.cookies.get("amn", ""))
+    n = read_token(req.cookies.get("amn", ""))
+    return n if n and n.lower() in store.users else None
+
+
+def role_of(n):
+    return store.users[n.lower()]["role"] if n else None
 
 
 def need_admin(req):
@@ -310,13 +336,12 @@ async def login(req):
     if c >= 8:
         return web.json_response({"error": "too many attempts, try later"}, status=429)
     d = await req.json()
-    ok = (ADMIN_PASSWORD and hmac.compare_digest(str(d.get("password", "")), ADMIN_PASSWORD)
-          and hmac.compare_digest(str(d.get("user", "")).lower(), ADMIN_USER.lower()))
-    if not ok:
+    u = store.check_user(str(d.get("user", "")), str(d.get("password", "")))
+    if not u:
         fails[ip] = (c + 1, t)
         return web.json_response({"error": "wrong username or password"}, status=401)
-    resp = web.json_response({"user": ADMIN_USER})
-    resp.set_cookie("amn", make_token(ADMIN_USER), max_age=7 * 86400, httponly=True, samesite="Strict",
+    resp = web.json_response({"user": u["name"], "role": u["role"]})
+    resp.set_cookie("amn", make_token(u["name"]), max_age=7 * 86400, httponly=True, samesite="Strict",
                     secure=req.headers.get("X-Forwarded-Proto", req.scheme) == "https")
     return resp
 
@@ -328,7 +353,48 @@ async def logout(req):
 
 
 async def me(req):
-    return web.json_response({"user": session_user(req)}, headers=NOCACHE)
+    u = session_user(req)
+    return web.json_response({"user": u, "role": role_of(u)}, headers=NOCACHE)
+
+
+def need_owner(req):
+    u = need_admin(req)
+    if role_of(u) != "owner":
+        raise web.HTTPForbidden(text=json.dumps({"error": "owner only"}), content_type="application/json")
+    return u
+
+
+async def users_list(req):
+    need_owner(req)
+    return web.json_response([{"name": u["name"], "role": u["role"]} for u in store.users.values()])
+
+
+async def users_add(req):
+    need_owner(req)
+    d = await req.json()
+    name, pw = str(d.get("name", "")).strip(), str(d.get("password", ""))
+    if not (2 <= len(name) <= 24) or not name.replace("_", "").replace("-", "").isalnum():
+        return web.json_response({"error": "username: 2-24 letters/numbers"}, status=400)
+    if len(pw) < 6:
+        return web.json_response({"error": "password min 6 chars"}, status=400)
+    if name.lower() in store.users:
+        return web.json_response({"error": "username taken"}, status=400)
+    async with store.lock:
+        store.set_user(name, pw, "admin")
+        store.changed()
+    return web.json_response({"ok": True})
+
+
+async def users_del(req):
+    me_ = need_owner(req)
+    d = await req.json()
+    n = str(d.get("name", "")).lower()
+    if n == me_.lower() or n not in store.users:
+        return web.json_response({"error": "cannot remove that user"}, status=400)
+    async with store.lock:
+        del store.users[n]
+        store.changed()
+    return web.json_response({"ok": True})
 
 
 def lic_view(l):
@@ -374,7 +440,7 @@ def is_admin(i: discord.Interaction):
 
 
 @tree.command(name="redeem", description="Redeem a license key for the menu")
-@app_commands.describe(license="Your license key (AMN-XXX-XXXX-XXXX)", machokey="Your Macho authentication key")
+@app_commands.describe(license="Your license key (TGP-XXX-XXXX-XXXX)", machokey="Your Macho authentication key")
 async def redeem(i: discord.Interaction, license: str, machokey: str):
     async with store.lock:
         lic, err = store.redeem(license, machokey, i.user.name, i.user.id)
@@ -436,13 +502,16 @@ async def on_ready():
 async def on_startup(app):
     app["http"] = aiohttp.ClientSession()
     await store.load(app["http"])
+    if ADMIN_PASSWORD:  # env is the source of truth for the owner account
+        store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
+        store._save_local()
     app["tasks"] = [asyncio.create_task(store.pusher())]
     if DISCORD_TOKEN:
         app["tasks"].append(asyncio.create_task(client.start(DISCORD_TOKEN)))
     else:
         print("[bot] DISCORD_TOKEN not set - bot disabled")
     if not ADMIN_PASSWORD:
-        print("[warn] ADMIN_PASSWORD not set - panel login disabled")
+        print("[warn] ADMIN_PASSWORD not set - owner login disabled")
 
 
 async def on_cleanup(app):
@@ -457,7 +526,7 @@ def make_app():
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
         web.get("/api/validate", validate), web.post("/api/login", login), web.post("/api/logout", logout),
-        web.get("/api/me", me), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
+        web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke),
     ])
     app.on_startup.append(on_startup)
