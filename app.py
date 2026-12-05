@@ -562,16 +562,15 @@ async def probe_discord():
         async with aiohttp.ClientSession() as ss:
             for name, url, hdr in (
                 ("gateway", "https://discord.com/api/v10/gateway", {}),
-                ("login", "https://discord.com/api/v10/users/@me", {"Authorization": f"Bot {DISCORD_TOKEN}"}),
+                ("login", "https://discord.com/api/v10/users/@me", {"Authorization": "Bot " + DISCORD_TOKEN}),
             ):
                 async with ss.get(url, headers=hdr, timeout=aiohttp.ClientTimeout(total=15)) as r:
-                    body = (await r.text())[:160].replace("
-", " ")
+                    text = (await r.text())[:160].replace(chr(10), " ")
                     if name == "login" and r.status == 200:
-                        body = "token OK (" + str((json.loads(body + "") if False else "bot account")) + ")"
-                    print(f"[probe] {name}: HTTP {r.status} {body}", flush=True)
+                        text = "token OK"
+                    print("[probe] " + name + ": HTTP " + str(r.status) + " " + text, flush=True)
     except Exception as e:
-        print(f"[probe] failed: {e!r}", flush=True)
+        print("[probe] failed: " + repr(e), flush=True)
 
 
 async def run_bot():
