@@ -108,15 +108,65 @@ pre{margin:12px 0 0;background:#07070a;border:1px solid var(--line);border-radiu
 .toast{padding:11px 16px;border-radius:12px;background:#15151d;border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:in .2s ease;font-size:13px}
 .toast.ok{border-color:#1d5a36}.toast.err{border-color:#5a2230;color:#ffb3bb}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
+
+/* ---------- 3D layer ---------- */
+.floor{position:fixed;left:-50%;right:-50%;bottom:-8%;height:62vh;z-index:-2;pointer-events:none;
+  background:
+   linear-gradient(rgba(155,107,255,.28) 1px,transparent 1px) 0 0/100% 56px,
+   linear-gradient(90deg,rgba(255,91,209,.22) 1px,transparent 1px) 0 0/72px 100%;
+  transform:perspective(520px) rotateX(68deg);transform-origin:50% 100%;
+  -webkit-mask-image:linear-gradient(to top,#000 5%,transparent 85%);mask-image:linear-gradient(to top,#000 5%,transparent 85%);
+  animation:flow 6s linear infinite}
+@keyframes flow{to{background-position:0 56px,0 0}}
+.orb{position:fixed;border-radius:50%;filter:blur(60px);z-index:-3;pointer-events:none;opacity:.35;animation:float 14s ease-in-out infinite}
+.orb.a{width:380px;height:380px;left:-100px;top:18%;background:#ff5bd1}
+.orb.b{width:420px;height:420px;right:-120px;top:-60px;background:#7a4dff;animation-delay:-5s}
+@keyframes float{50%{transform:translate3d(40px,-30px,0) scale(1.1)}}
+.tag{font-size:11.5px;font-weight:700;letter-spacing:.42em;margin-top:4px;background:linear-gradient(90deg,var(--a1),var(--a2),var(--info));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 18px rgba(155,107,255,.35)}
+/* rotating cube logo */
+.cubewrap{--s:46px;width:var(--s);height:var(--s);perspective:400px;margin:4px 4px 4px 6px}
+.cubewrap.big{--s:64px;margin:0 auto 18px}
+.cube{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:spin 11s linear infinite}
+@keyframes spin{from{transform:rotateX(-22deg) rotateY(0)}to{transform:rotateX(-22deg) rotateY(360deg)}}
+.f{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:calc(var(--s)*.32);
+  color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;
+  background:linear-gradient(135deg,rgba(255,91,209,.55),rgba(123,77,255,.55));backdrop-filter:blur(2px);
+  box-shadow:inset 0 0 16px rgba(255,255,255,.15),0 0 24px rgba(155,107,255,.35)}
+.fr{transform:translateZ(calc(var(--s)/2))}
+.bk{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.lf{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.rt{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
+.tp{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
+.bt{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+/* depth on cards */
+.card,.stat{transform-style:preserve-3d;will-change:transform;transition:transform .18s ease-out,box-shadow .25s,border-color .25s;
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 18px 40px -18px rgba(0,0,0,.9),0 2px 0 rgba(0,0,0,.5)}
+.card:hover,.stat:hover{border-color:#34344a;box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 30px 60px -20px rgba(120,80,255,.35),0 2px 0 rgba(0,0,0,.5)}
+.stat .n{transform:translateZ(30px);text-shadow:0 8px 24px rgba(155,107,255,.35)}
+.stat .l{transform:translateZ(14px)}
+h2{transform:translateZ(10px)}
+.glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.08),transparent 60%)}
+.card:hover .glare,.stat:hover .glare{opacity:1}
+.card,.stat{position:relative}
+/* 3D buttons */
+.btn-pri{box-shadow:0 4px 0 #4a2a8a,0 10px 22px -6px rgba(123,77,255,.55);transform:translateY(-1px)}
+.btn-pri:hover{transform:translateY(-2px);box-shadow:0 5px 0 #4a2a8a,0 14px 26px -6px rgba(123,77,255,.65)}
+.btn-pri:active{transform:translateY(3px);box-shadow:0 1px 0 #4a2a8a,0 4px 10px -4px rgba(123,77,255,.5)}
+button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
+.lbox{transform-style:preserve-3d;animation:lbox 7s ease-in-out infinite}
+@keyframes lbox{50%{transform:perspective(900px) rotateY(4deg) rotateX(-2deg)}}
+@media(prefers-reduced-motion:reduce){.cube,.floor,.orb,.lbox{animation:none}}
 @media(max-width:980px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
+<div class="orb a"></div><div class="orb b"></div><div class="floor"></div>
 <div class="wrap" id="app" style="display:none">
   <header>
     <div class="brand">
-      <div class="mark"><b>TGP</b></div>
-      <div><h1>Tagapaslang Menu</h1><div class="sub">Lumuhod kayo kay Brent A.K.A AMA</div></div>
+      <div class="cubewrap"><div class="cube"><i class="f fr">TGP</i><i class="f bk">TGP</i><i class="f lf"></i><i class="f rt"></i><i class="f tp"></i><i class="f bt"></i></div></div>
+      <div><h1>Tagapaslang Menu</h1><div class="tag">ADVANCE LUA MENU</div></div>
     </div>
     <div class="head-r">
       <div class="pill"><span class="dot" id="dot"></span><span id="onl">connecting…</span></div>
@@ -228,9 +278,9 @@ pre{margin:12px 0 0;background:#07070a;border:1px solid var(--line);border-radiu
 
 <div id="login">
   <div class="lbox">
-    <div class="mark"><b>TGP</b></div>
+    <div class="cubewrap big"><div class="cube"><i class="f fr">TGP</i><i class="f bk">TGP</i><i class="f lf"></i><i class="f rt"></i><i class="f tp"></i><i class="f bt"></i></div></div>
     <h1>Tagapaslang Menu</h1>
-    <div class="sub">Admin login</div>
+    <div class="tag" style="text-align:center;margin-bottom:22px">ADVANCE LUA MENU</div>
     <input id="lu" placeholder="Username" autocomplete="username">
     <input id="lp" type="password" placeholder="Password" autocomplete="current-password">
     <div id="err"></div>
@@ -363,6 +413,23 @@ async function doLogin(){
 $('lgo').onclick=doLogin;
 $('lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};
 $('lu').onkeydown=e=>{if(e.key==='Enter')$('lp').focus()};
+
+/* 3D tilt + glare */
+(function(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const attach=el=>{
+    if(el.dataset.t)return;el.dataset.t=1;
+    const amp=el.classList.contains('stat')?9:2.2;
+    const g=document.createElement('div');g.className='glare';el.append(g);
+    el.addEventListener('mousemove',e=>{
+      const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      el.style.transform='perspective(1000px) rotateX('+((.5-y)*amp)+'deg) rotateY('+((x-.5)*amp)+'deg) translateZ(0)';
+      el.style.setProperty('--mx',(x*100)+'%');el.style.setProperty('--my',(y*100)+'%');
+    });
+    el.addEventListener('mouseleave',()=>{el.style.transform=''});
+  };
+  document.querySelectorAll('.card,.stat').forEach(attach);
+})();
 (async()=>{
   try{const m=await api('/api/me');m.user?setAdmin(m.user,m.role):showLogin()}catch(e){showLogin()}
   refresh();
