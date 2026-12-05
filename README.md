@@ -18,3 +18,9 @@ Discord bot + live license API + admin panel (single Python service).
 `GET /keys.json` is served from memory with `no-store`, so redeem/revoke is instant.
 Point the Lua `keyListUrl` at `https://<your-host>/keys.json` for zero delay
 (raw.githubusercontent.com caches ~5 min).
+
+## Running the bot elsewhere (Discord blocks Render's IPs)
+Render's shared IPs get HTTP 429 from Discord, so the bot must run on another host (your PC works).
+1. On Render set `BOT_API_KEY` (any long random string) and **remove** `DISCORD_TOKEN`.
+2. Copy `bot.env.example` to `bot.env`, fill `DISCORD_TOKEN` and the same `BOT_API_KEY`.
+3. Run `run-bot.bat` (Windows) or `python bot.py`. The bot only calls the website API.
