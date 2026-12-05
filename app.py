@@ -543,19 +543,42 @@ async def on_ready():
         await tree.sync(guild=g)
     else:
         await tree.sync()
-    print(f"[bot] online as {client.user}")
+    print(f"[bot] online as {client.user}  (guild sync: {GUILD_ID or 'global'})")
 
 
 # --------------------------------------------------------------------------- main
+async def run_bot():
+    try:
+        await client.start(DISCORD_TOKEN)
+    except discord.LoginFailure:
+        print("[bot] LOGIN FAILED - DISCORD_TOKEN is invalid/expired. Reset it in the Developer Portal and update Render.")
+    except Exception as e:
+        print("[bot] crashed:", repr(e))
+
+
+async def keepalive(session):
+    """Ping our own public URL so Render's free tier doesn't spin the service (and bot) down."""
+    url = os.environ.get("RENDER_EXTERNAL_URL")
+    if not url:
+        return
+    while True:
+        await asyncio.sleep(540)
+        try:
+            async with session.get(url.rstrip("/") + "/health") as r:
+                await r.read()
+        except Exception as e:
+            print("[keepalive]", e)
+
+
 async def on_startup(app):
     app["http"] = aiohttp.ClientSession()
     await store.load(app["http"])
     if ADMIN_PASSWORD:  # env is the source of truth for the owner account
         store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
         store._save_local()
-    app["tasks"] = [asyncio.create_task(store.pusher())]
+    app["tasks"] = [asyncio.create_task(store.pusher()), asyncio.create_task(keepalive(app["http"]))]
     if DISCORD_TOKEN:
-        app["tasks"].append(asyncio.create_task(client.start(DISCORD_TOKEN)))
+        app["tasks"].append(asyncio.create_task(run_bot()))
     else:
         print("[bot] DISCORD_TOKEN not set - bot disabled")
     if not ADMIN_PASSWORD:
