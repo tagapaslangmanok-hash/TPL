@@ -16,6 +16,7 @@ Discord slash commands
 import asyncio
 import base64
 import hashlib
+import re
 import hmac
 import json
 from collections import deque
@@ -96,6 +97,10 @@ class Store:
         self.pings_ok = 0
         self.hits = {"config": 0, "config_ts": 0, "ping_any": 0, "event_any": 0}
         self.last_ping = 0
+        self.script = ""                   # Lua served at /raw/tagapaslang.lua (kept private, key-gated)
+        self.script_meta = {}
+        self.script_dirty = False
+        self.loads = deque(maxlen=50)      # who loaded the script
         self.rejected = deque(maxlen=15)   # recent pings from keys that have no access
         self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
         self.lock = asyncio.Lock()
@@ -113,6 +118,7 @@ class Store:
             self.licenses, self.imports = d["licenses"], d["imports"]
             self.users = d.get("users", {})
             self.settings.update(d.get("settings", {}))
+            self.script_meta = d.get("script_meta", {})
             return True
         except Exception:
             return False
@@ -122,6 +128,34 @@ class Store:
         tmp = self._file().with_suffix(".tmp")
         tmp.write_text(self.dump(), "utf-8")
         os.replace(tmp, self._file())
+
+    async def load_script(self):
+        f = DATA_DIR / "script.lua"
+        try:
+            if f.exists():
+                self.script = f.read_text("utf-8")
+                return
+        except Exception as e:
+            print("[script] local read failed", e)
+        if GH_TOKEN and GH_DATA_REPO:
+            status, body = await self.gh_get(GH_DATA_REPO, "lua/tagapaslang.lua")
+            if status == 200:
+                self.script = body
+                try:
+                    DATA_DIR.mkdir(parents=True, exist_ok=True)
+                    f.write_text(body, "utf-8")
+                except Exception:
+                    pass
+                print(f"[script] restored from backup ({len(body)} bytes)")
+
+    def set_script(self, code):
+        self.script = code
+        self.script_meta = {"sha": hashlib.sha256(code.encode()).hexdigest()[:12], "size": len(code.encode()),
+                            "updated": fmt_exp(now())}
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        (DATA_DIR / "script.lua").write_text(code, "utf-8")
+        self.script_dirty = True
+        self.changed()
 
     async def load(self, session):
         self.session = session
@@ -135,6 +169,7 @@ class Store:
                 self.licenses, self.imports = d["licenses"], d["imports"]
                 self.users = d.get("users", {})
                 self.settings.update(d.get("settings", {}))
+                self.script_meta = d.get("script_meta", {})
                 self._save_local()
                 self.can_push = True
                 print("[store] restored database from GitHub backup")
@@ -151,7 +186,7 @@ class Store:
 
     def dump(self):
         return json.dumps({"licenses": self.licenses, "imports": self.imports, "users": self.users,
-                           "settings": self.settings}, indent=2)
+                           "settings": self.settings, "script_meta": self.script_meta}, indent=2)
 
     # -- accounts
     @staticmethod
@@ -210,6 +245,9 @@ class Store:
                     await self.gh_put(GH_KEYS_REPO, "keys.json", self.keys_json())
                 if GH_DATA_REPO:
                     await self.gh_put(GH_DATA_REPO, "db.json", self.dump())
+                    if self.script_dirty and self.script:
+                        await self.gh_put(GH_DATA_REPO, "lua/tagapaslang.lua", self.script)
+                        self.script_dirty = False
             except Exception as e:
                 print("[gh] sync error", e)
                 self.dirty.set()
@@ -302,6 +340,7 @@ class Store:
         return {"pings_ok": self.pings_ok, "last_ping_ago": int(time.time() - self.last_ping) if self.last_ping else None,
                 "config_hits": h["config"], "config_ago": int(time.time() - h["config_ts"]) if h["config_ts"] else None,
                 "ping_any": h["ping_any"], "event_any": h["event_any"],
+                "loads": len(self.loads), "last_load": ({"user": self.loads[-1]["user"], "ago": int(time.time() - self.loads[-1]["ts"])} if self.loads else None),
                 "rejected": list(self.rejected)[::-1]}
 
     def activity_view(self, limit=60):
@@ -540,6 +579,40 @@ async def event(req):
     key = req.query.get("key", "").strip()[:64]
     n = store.record_events(key, req.query.get("e", "")[:1500]) if key else 0
     return web.json_response({"ok": n > 0}, headers=NOCACHE)
+
+
+def lua_msg(text):
+    return web.Response(text='print("[Tagapaslang Menu] ' + text + '")' + chr(10), content_type="text/plain",
+                        headers={"Cache-Control": "no-store"})
+
+
+async def raw_script(req):
+    """Loader endpoint: MachoIsolatedInject(MachoWebRequest(URL?key=..)). Only active keys receive the script."""
+    key = req.query.get("key", "").strip()[:64]
+    h = store.holder(key) if key else None
+    if not h or not h[3]:
+        return lua_msg("Key not authorized - get a license first." if not h else "Your key expired or is suspended.")
+    if not store.script:
+        return lua_msg("Script is not published yet. Try again later.")
+    store.loads.append({"user": h[0], "ts": time.time()})
+    resp = web.Response(text=store.script, content_type="text/plain", charset="utf-8", headers={"Cache-Control": "no-store"})
+    resp.enable_compression()
+    return resp
+
+
+async def script_get(req):
+    need_admin(req)
+    return web.json_response({**store.script_meta, "has_script": bool(store.script)}, headers=NOCACHE)
+
+
+async def script_put(req):
+    need_owner(req)
+    code = await req.text()
+    if len(code.strip()) < 50:
+        return web.json_response({"error": "script looks empty"}, status=400)
+    async with store.lock:
+        store.set_script(code)
+    return web.json_response({**store.script_meta, "has_script": True}, headers=NOCACHE)
 
 
 async def history(req):
@@ -906,6 +979,7 @@ async def sampler():
 async def on_startup(app):
     app["http"] = aiohttp.ClientSession()
     await store.load(app["http"])
+    await store.load_script()
     if ADMIN_PASSWORD:  # env is the source of truth for the owner account
         store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
         store._save_local()
@@ -928,10 +1002,11 @@ async def on_cleanup(app):
 
 
 def make_app():
-    app = web.Application()
+    app = web.Application(client_max_size=12 * 1024 * 1024)
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/banner.png", banner), web.get("/logo.png", logo), web.get("/health", health),
-        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/history", history), web.get("/api/diag", diag), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/history", history), web.get("/raw/tagapaslang.lua", raw_script),
+        web.get("/api/script", script_get), web.post("/api/script", script_put), web.get("/api/diag", diag), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
         web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),

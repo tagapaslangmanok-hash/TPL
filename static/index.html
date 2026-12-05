@@ -300,6 +300,12 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
           <input class="full" id="vkey" placeholder="TGP-XXX-XXXX-XXXX or macho key"><button class="full" id="val">Validate</button>
           <div class="box" id="vout" style="display:none"></div></div></div>
       </div>
+      <div class="card mb"><h2>Menu script · loader <span class="right cnt" id="scMeta">—</span></h2>
+        <label class="lb">Give users this one line (click to copy)</label>
+        <div class="box click" id="loader" title="Click to copy" style="margin-bottom:12px">—</div>
+        <div class="sub" style="margin-bottom:12px">The script is stored privately on this server and is only sent to keys with active access. Upload a new version here and everyone gets it the next time they inject — no re-distribution.</div>
+        <div class="row"><input type="file" id="scFile" accept=".lua,.txt" class="grow"><button class="btn-pri" id="scUp">⬆ Upload script</button></div>
+        <div class="sub" id="scMsg" style="margin-top:8px"></div></div>
       <div class="card mb"><h2>Endpoint</h2><div class="box click" id="epurl" title="Click to copy">/keys.json</div>
         <div class="sub" style="margin-top:8px">Live, never cached. Fields: key, machokey, user, expires, license.</div></div>
       <div class="card"><h2>Raw /keys.json</h2><pre id="raw">[]</pre></div>
@@ -453,7 +459,8 @@ function renderActivity(a){
 function renderDiag(d){
   const box=$('diag'),dot=$('diagDot');
   let cls,t,s='';
-  const loaded=d.config_hits>0?('Menu loaded '+d.config_hits+'× (last '+(d.config_ago<60?d.config_ago+'s':fmtDur(d.config_ago))+' ago)'):'No menu has loaded the new script yet';
+  const sl=d.loads>0?(' · Script injected '+d.loads+'× (last by '+d.last_load.user+', '+(d.last_load.ago<60?d.last_load.ago+'s':fmtDur(d.last_load.ago))+' ago)'):'';
+  const loaded=d.config_hits>0?('Menu loaded '+d.config_hits+'× (last '+(d.config_ago<60?d.config_ago+'s':fmtDur(d.config_ago))+' ago)')+sl:'No menu has loaded the new script yet'+sl;
   if(d.pings_ok>0&&d.last_ping_ago!==null&&d.last_ping_ago<=120){cls='ok';t='Receiving heartbeats';s='Last one '+d.last_ping_ago+'s ago · '+d.pings_ok+' received · '+loaded}
   else if(d.pings_ok>0){cls='warn';t='Last heartbeat '+fmtDur(d.last_ping_ago)+' ago';s='Nobody is connected right now · '+d.pings_ok+' received in total · '+loaded}
   else if(d.config_hits===0&&d.ping_any===0){cls='warn';t='Nothing has reached the server yet';s='Nobody has loaded the updated tagapaslang menu.lua (the one in Downloads/lua). Old copies cannot report to this panel.'}
@@ -518,6 +525,7 @@ async function refresh(){
     if(page==='overview')jobs.push(api('/api/history').then(h=>{drawChart(h.points);$('sPeak').textContent='peak: '+(h.points.length?Math.max(...h.points.map(p=>p.n)):0)}).catch(()=>{}));
     if(page==='live')jobs.push(api('/api/diag').then(renderDiag).catch(()=>{}));
     if(page==='accounts'&&role==='owner')jobs.push(loadUsers());
+    if(page==='settings')jobs.push(loadScriptMeta());
     if(page==='settings')jobs.push(fetch('/keys.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{$('raw').textContent=JSON.stringify(j,null,2)}).catch(()=>{}));
     await Promise.all(jobs);
   }finally{busy=false}
@@ -527,7 +535,20 @@ async function refresh(){
 $('ref').onclick=()=>{refresh();toast('Refreshed')};
 $('gen').onclick=async()=>{try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});$('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh()}catch(e){toast(e.message,'err')}};
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
-$('epurl').textContent=location.origin+'/keys.json';$('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
+$('epurl').textContent=location.origin+'/keys.json';
+const LOADER='MachoIsolatedInject(MachoWebRequest("'+location.origin+'/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))';
+$('loader').textContent=LOADER;$('loader').onclick=()=>copy(LOADER,'Loader copied');
+async function loadScriptMeta(){try{const m=await api('/api/script');$('scMeta').textContent=m.has_script?('v'+m.sha+' · '+Math.round(m.size/1024)+' KB · '+m.updated):'not uploaded yet'}catch(e){}}
+$('scUp').onclick=async()=>{
+  const f=$('scFile').files[0];if(!f){toast('Choose the .lua file first','err');return}
+  if(role!=='owner'){toast('Only the owner can upload','err');return}
+  $('scMsg').textContent='Uploading '+Math.round(f.size/1024)+' KB…';
+  try{const code=await f.text();
+    const r=await fetch('/api/script',{method:'POST',headers:{'Content-Type':'text/plain'},body:code});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||r.statusText);
+    $('scMsg').textContent='Published v'+j.sha+' ('+Math.round(j.size/1024)+' KB)';toast('Script published ✓');loadScriptMeta()}
+  catch(e){$('scMsg').textContent='';toast(e.message,'err')}
+};$('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
 $('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh()}catch(e){toast(e.message,'err')}};
 $('search').oninput=renderRows;
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));renderRows()};
