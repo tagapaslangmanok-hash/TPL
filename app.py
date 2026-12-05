@@ -734,7 +734,10 @@ def public_origin(req):
 
 
 def loader_line(req):
-    """Encrypted-delivery loader. The Macho key is read at runtime, so one loader fits everyone."""
+    """Simple one-liner by default (lua_plain on); the longer wire-encrypted loader when it is off.
+    Either way the Macho key is read at runtime, so one loader fits everyone."""
+    if store.settings.get("lua_plain", True):
+        return f'MachoIsolatedInject(MachoWebRequest("{public_origin(req)}/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))'
     return LOADER_LUA.replace("@URL@", public_origin(req))
 
 
@@ -802,6 +805,7 @@ async def bot_api(req):
             if err:
                 return web.json_response({"error": err})
             return web.json_response({"license": lic_view(lic), "loader": loader_line(req),
+                                      "wire_encrypted": not store.settings.get("lua_plain", True),
                                       "note": store.settings.get("lua_note", ""),
                                       "sha": store.script_meta.get("sha", ""), "size": store.script_meta.get("size", 0)})
         elif act == "mykey":
