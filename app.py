@@ -479,6 +479,10 @@ async def index(req):
     return web.FileResponse(BASE / "static" / "index.html", headers={"Cache-Control": "no-store"})
 
 
+async def banner(req):
+    return web.FileResponse(BASE / "static" / "banner.png", headers={"Cache-Control": "public, max-age=86400"})
+
+
 async def keys_json(req):
     return web.Response(text=store.keys_json(), content_type="application/json", headers=NOCACHE)
 
@@ -880,7 +884,7 @@ async def on_cleanup(app):
 def make_app():
     app = web.Application()
     app.add_routes([
-        web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
+        web.get("/", index), web.get("/keys.json", keys_json), web.get("/banner.png", banner), web.get("/health", health),
         web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
         web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),

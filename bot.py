@@ -139,7 +139,7 @@ async def do_redeem(i, license, machokey):
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     l = r["license"]
     e = lic_embed(l, "✅ Key redeemed")
-    e.description = "Active na agad sa menu mo. Enjoy!"
+    e.description = "Your key is active right away — enjoy the menu!"
     await i.followup.send(embed=e, ephemeral=True)
     if ROLE_ID and getattr(i, "guild", None):
         try:
@@ -181,7 +181,7 @@ async def send_mykey(i):
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     ls = r["licenses"]
     if not ls:
-        return await i.followup.send(embed=emb("No key yet", "Wala ka pang na-redeem. Gamitin ang **/redeem** o ang Redeem button.", AMBER), ephemeral=True)
+        return await i.followup.send(embed=emb("No key yet", "You haven't redeemed a key yet. Use **/redeem** or the Redeem button on the panel.", AMBER), ephemeral=True)
     await i.followup.send(embeds=[lic_embed(l, "🔑 Your license") for l in ls[-3:]], ephemeral=True)
 
 
@@ -362,7 +362,7 @@ async def keys(i: discord.Interaction, status: app_commands.Choice[str] = None):
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     rows = r["licenses"]
     if not rows:
-        return await i.followup.send(embed=emb("No keys", "Walang keys na tugma."), ephemeral=True)
+        return await i.followup.send(embed=emb("No keys", "No keys match that filter."), ephemeral=True)
     lines = [f"`{l['key']}` · {l['plan']} · {STATUS_ICON.get(l['status'], l['status'])}" + (f" · **{l['user']}**" if l["user"] else "")
              for l in rows]
     await i.followup.send(embed=emb(f"🗂️ Keys ({len(rows)} of {r['total']})", "\n".join(lines)), ephemeral=True)
@@ -395,7 +395,7 @@ async def online(i: discord.Interaction):
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     on = [u for u in r["users"] if u["online"]]
     if not on:
-        return await i.followup.send(embed=emb("👥 Online", "Walang gumagamit ng menu ngayon."), ephemeral=True)
+        return await i.followup.send(embed=emb("👥 Online", "Nobody is using the menu right now."), ephemeral=True)
     lines = [f"🟢 **{u['user']}**" + (f" · {u['ingame']}" if u["ingame"] else "") + f" · {u['plan']} · {dur(u['session'])}" for u in on]
     await i.followup.send(embed=emb(f"👥 Online now ({len(on)})", "\n".join(lines), GREEN), ephemeral=True)
 
@@ -408,7 +408,7 @@ async def activity(i: discord.Interaction):
     if "error" in r:
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     verb = {"on": "enabled", "off": "disabled", "use": "used"}
-    feed = [f"<t:{e['ts']}:R> **{e['user']}** {verb.get(e['state'], 'used')} `{e['label']}`" for e in r["feed"]] or ["Wala pang activity."]
+    feed = [f"<t:{e['ts']}:R> **{e['user']}** {verb.get(e['state'], 'used')} `{e['label']}`" for e in r["feed"]] or ["No activity yet."]
     top = [f"`{t['label']}` — {t['count']}×" for t in r["top"][:8]] or ["—"]
     await i.followup.send(embed=emb("📈 Menu activity", None, PURPLE, [
         ("Recent", "\n".join(feed), False), ("Top features", "\n".join(top), False)]), ephemeral=True)
@@ -442,10 +442,31 @@ async def maintenance(i: discord.Interaction, on: bool, message: str = ""):
 @tree.command(name="panel", description="(Admin) Post the redeem panel in this channel")
 @admin()
 async def panel(i: discord.Interaction):
-    e = emb("Tagapaslang Menu", "**ADVANCE LUA MENU**\n\nPindutin ang button sa baba para i-redeem ang key mo, "
-            "tingnan ang plan/expiry mo, o i-check ang status ng menu.", PURPLE,
-            [("🔑 Redeem Key", "Ilagay ang license key at Macho key mo", True), ("📋 My Key", "Plan at time left", True),
-             ("📡 Status", "Auth server & announcements", True)])
+    e = discord.Embed(
+        title="TAGAPASLANG MENU",
+        description=(
+            "### ⚡ ADVANCE LUA MENU
+"
+            "Redeem your license, check your plan and see live server status — all from this panel.
+
+"
+            "**🚀 Get started**
+"
+            "> **1.** Get a license key
+"
+            "> **2.** Press **Redeem Key** and enter your key + your Macho key
+"
+            "> **3.** Load the menu — you're in, instantly.
+"),
+        color=PURPLE)
+    e.add_field(name="🔑  Redeem Key", value="Activate your license in seconds.", inline=True)
+    e.add_field(name="📋  My Key", value="Plan, status and time left.", inline=True)
+    e.add_field(name="📡  Status", value="Server status and announcements.", inline=True)
+    e.add_field(name="​", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)
+    e.set_image(url=f"{WEB}/banner.png")
+    if client.user:
+        e.set_thumbnail(url=client.user.display_avatar.url)
+    e.set_footer(text=FOOT)
     await i.channel.send(embed=e, view=PanelView())
     await i.response.send_message(embed=emb("✅ Panel posted"), ephemeral=True)
 
