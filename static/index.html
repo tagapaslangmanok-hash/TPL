@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tagapaslang Menu</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <style>
 :root{
   --bg:#07070a;--panel:#0d0d12;--panel2:#111118;--line:#1d1d26;--line2:#2a2a36;
@@ -139,6 +140,10 @@ pre{margin:12px 0 0;background:#07070a;border:1px solid var(--line);border-radiu
 .rt{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
 .tp{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}
 .bt{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.brandlogo{height:72px;width:auto;display:block;filter:drop-shadow(0 0 14px rgba(255,255,255,.15)) drop-shadow(0 6px 18px rgba(155,107,255,.45));animation:logo3d 7s ease-in-out infinite;transform-style:preserve-3d}
+.brandlogo.big{height:118px;margin:0 auto 14px}
+@keyframes logo3d{0%,100%{transform:perspective(500px) rotateY(-14deg)}50%{transform:perspective(500px) rotateY(14deg) translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.brandlogo{animation:none}}
 /* depth on cards */
 .card,.stat{transform-style:preserve-3d;will-change:transform;transition:transform .18s ease-out,box-shadow .25s,border-color .25s;
   box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 18px 40px -18px rgba(0,0,0,.9),0 2px 0 rgba(0,0,0,.5)}
@@ -155,7 +160,7 @@ h2{transform:translateZ(10px)}
 .btn-pri:hover{transform:translateY(-2px);box-shadow:0 5px 0 #4a2a8a,0 14px 26px -6px rgba(123,77,255,.65)}
 .btn-pri:active{transform:translateY(3px);box-shadow:0 1px 0 #4a2a8a,0 4px 10px -4px rgba(123,77,255,.5)}
 button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
-.lbox{transform-style:preserve-3d;animation:lbox 7s ease-in-out infinite}
+.lbox{animation:lbox 7s ease-in-out infinite}
 @keyframes lbox{50%{transform:perspective(900px) rotateY(4deg) rotateX(-2deg)}}
 @media(prefers-reduced-motion:reduce){.cube,.floor,.orb,.lbox{animation:none}}
 .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 10px var(--ok);animation:pulse 2s infinite}
@@ -185,7 +190,7 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
 <div class="wrap" id="app" style="display:none">
   <header>
     <div class="brand">
-      <div class="cubewrap"><div class="cube"><i class="f fr">TGP</i><i class="f bk">TGP</i><i class="f lf"></i><i class="f rt"></i><i class="f tp"></i><i class="f bt"></i></div></div>
+      <img class="brandlogo" src="/logo.png" alt="Tagapaslang">
       <div><h1>Tagapaslang Menu</h1><div class="tag">ADVANCE LUA MENU</div></div>
     </div>
     <div class="head-r">
@@ -327,7 +332,7 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
 
 <div id="login">
   <div class="lbox">
-    <div class="cubewrap big"><div class="cube"><i class="f fr">TGP</i><i class="f bk">TGP</i><i class="f lf"></i><i class="f rt"></i><i class="f tp"></i><i class="f bt"></i></div></div>
+    <img class="brandlogo big" src="/logo.png" alt="Tagapaslang">
     <h1>Tagapaslang Menu</h1>
     <div class="tag" style="text-align:center;margin-bottom:22px">ADVANCE LUA MENU</div>
     <input id="lu" placeholder="Username" autocomplete="username">

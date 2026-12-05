@@ -457,8 +457,7 @@ async def panel(i: discord.Interaction):
     e.add_field(name="📡  Status", value="Server status and announcements.", inline=True)
     e.add_field(name="\u200b", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)
     e.set_image(url=f"{WEB}/banner.png")
-    if client.user:
-        e.set_thumbnail(url=client.user.display_avatar.url)
+    e.set_thumbnail(url=f"{WEB}/logo.png")
     e.set_footer(text=FOOT)
     await i.channel.send(embed=e, view=PanelView())
     await i.response.send_message(embed=emb("✅ Panel posted"), ephemeral=True)
