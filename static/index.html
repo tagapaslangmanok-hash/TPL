@@ -166,6 +166,16 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
 .ulive .meta{color:var(--mut);font-size:11.5px;margin-top:1px}
 .ulive .rt{margin-left:auto;text-align:right;font-size:11.5px;color:var(--mut)}
 .ulive.off{opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:10.5px;padding:2px 8px;border-radius:99px;border:1px solid #1d5a36;color:var(--ok);background:rgba(61,220,122,.07)}
+.feed{max-height:340px;overflow:auto}
+.ev{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-top:1px solid var(--line);font-size:12.5px}
+.ev:first-child{border-top:0}
+.ev .t{color:var(--dim);font-size:11px;min-width:56px}
+.ev .on{color:var(--ok)}.ev .off{color:var(--bad)}.ev .use{color:var(--info)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12.5px}
+.top .bar{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--a1),var(--a2));min-width:4px}
+.top .n{color:var(--mut);font-size:11px;margin-left:auto}
 .ulive .av{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,rgba(255,91,209,.25),rgba(123,77,255,.25));border:1px solid var(--line2)}
 @media(max-width:980px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -197,6 +207,11 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
       <div class="card">
         <h2><span class="live-dot"></span>Live users <span class="cnt" id="liveCnt"></span></h2>
         <div id="live"><div class="empty" style="padding:14px 0">No one is using the menu right now</div></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="live-dot"></span>Live activity <span class="cnt">· what users are doing in the menu</span></h2>
+        <div id="feed" class="feed"><div class="empty" style="padding:14px 0">No activity yet</div></div>
       </div>
 
       <div class="card">
@@ -263,6 +278,11 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
         <h2>Generated key</h2>
         <div class="box click" id="gout" title="Click to copy">—</div>
         <div class="sub" style="margin-top:6px">Click the box to copy all.</div>
+      </div>
+
+      <div class="card">
+        <h2>Top features</h2>
+        <div id="top"><div class="empty" style="padding:10px 0">No data yet</div></div>
       </div>
 
       <div class="card">
@@ -402,10 +422,31 @@ async function loadOnline(){
     const mid=el('div');const nm=el('div','nm');
     const d=el('span','live-dot'+(u.online?'':' off'));nm.append(d,u.user);
     mid.append(nm,el('div','meta',(u.ingame?'in-game: '+u.ingame+' · ':'')+u.plan));
+    if(u.online&&u.active&&u.active.length){const ch=el('div','chips');u.active.forEach(a=>ch.append(el('span','chip',a)));mid.append(ch)}
     const rt=el('div','rt');
     rt.append(el('div','',u.online?('using for '+fmtDur(u.session)):('last seen '+fmtDur(u.ago)+' ago')));
     rt.append(el('div','',u.expires==='LIFETIME'||u.expires==='LIFETIME'.toLowerCase()?'LIFETIME':'exp '+u.expires));
     r.append(mid,rt);box.append(r);
+  }
+}
+function ago(ts){const d=Math.max(0,Math.floor(Date.now()/1000-ts));return d<60?d+'s ago':d<3600?Math.floor(d/60)+'m ago':Math.floor(d/3600)+'h ago'}
+async function loadActivity(){
+  if(!admin)return;
+  const a=await api('/api/activity');
+  const feed=$('feed');feed.textContent='';
+  if(!a.feed.length)feed.append(Object.assign(el('div','empty','No activity yet'),{style:'padding:14px 0'}));
+  for(const e of a.feed){
+    const r=el('div','ev');r.append(el('span','t',ago(e.ts)));
+    const m=el('span');m.append(el('b','',e.user));
+    const verb=e.state==='on'?' enabled ':e.state==='off'?' disabled ':' used ';
+    m.append(document.createTextNode(verb));m.append(el('span',e.state,e.label));r.append(m);feed.append(r);
+  }
+  const top=$('top');top.textContent='';
+  if(!a.top.length)top.append(Object.assign(el('div','empty','No data yet'),{style:'padding:10px 0'}));
+  const max=a.top.length?a.top[0].count:1;
+  for(const t of a.top){
+    const r=el('div','top');r.append(el('span','',t.label));
+    const b=el('div','bar');b.style.width=Math.max(6,Math.round(t.count/max*110))+'px';r.append(b,el('span','n',t.count+'×'));top.append(r);
   }
 }
 async function loadRaw(){
@@ -429,7 +470,7 @@ async function loadUsers(){
     }
   }catch(e){}
 }
-async function refresh(){await Promise.all([loadRows().catch(()=>{}),loadOnline().catch(()=>{}),loadRaw()])}
+async function refresh(){await Promise.all([loadRows().catch(()=>{}),loadOnline().catch(()=>{}),loadActivity().catch(()=>{}),loadRaw()])}
 
 $('gen').onclick=async()=>{
   try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});

@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import json
+from collections import deque
 import os
 import secrets
 import time
@@ -89,6 +90,8 @@ class Store:
         self.imports = []
         self.users = {}
         self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later."}
+        self.activity = deque(maxlen=400)  # recent feature events (memory only)
+        self.featcount = {}
         self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
         self.lock = asyncio.Lock()
         self.dirty = asyncio.Event()
@@ -251,11 +254,42 @@ class Store:
         p = self.presence.get(machokey)
         if p and t - p["ts"] > 600:
             p["first"] = t  # new session
+        if p and t - p["ts"] > 600:
+            p["features"] = {}
         if not p:
-            p = self.presence[machokey] = {"first": t, "name": "", "ts": t}
+            p = self.presence[machokey] = {"first": t, "name": "", "ts": t, "features": {}}
         p["ts"] = t
         p["name"] = ingame[:40]
         return True
+
+    def record_events(self, machokey, raw):
+        """raw = 'label|kind|state;label|kind|state' sent by the menu (max 10 per request)."""
+        if not self.ping(machokey, (self.presence.get(machokey) or {}).get("name", "")):
+            return 0
+        h = self.holder(machokey)
+        p = self.presence[machokey]
+        n = 0
+        for part in raw.split(";")[:10]:
+            bits = part.split("|")
+            if len(bits) != 3:
+                continue
+            label = "".join(c for c in bits[0] if c.isprintable())[:40].strip()
+            kind = bits[1][:12] if bits[1] in ("button", "toggle") else "action"
+            state = bits[2] if bits[2] in ("on", "off", "use") else "use"
+            if not label:
+                continue
+            self.activity.append({"ts": int(time.time()), "user": h[0], "label": label, "kind": kind, "state": state})
+            if state in ("on", "use"):
+                self.featcount[label] = self.featcount.get(label, 0) + 1
+            if kind == "toggle":
+                p.setdefault("features", {})[label] = (state == "on")
+            n += 1
+        return n
+
+    def activity_view(self, limit=60):
+        feed = list(self.activity)[-limit:][::-1]
+        top = sorted(self.featcount.items(), key=lambda kv: -kv[1])[:10]
+        return {"feed": feed, "top": [{"label": k, "count": v} for k, v in top]}
 
     def online_list(self):
         t = time.time()
@@ -269,6 +303,7 @@ class Store:
             if not h:
                 continue
             out.append({"user": h[0], "plan": h[1], "expires": h[2], "ingame": p["name"],
+                        "active": sorted(k for k, v in p.get("features", {}).items() if v) if age <= 80 else [],
                         "online": age <= 80, "ago": int(age), "session": int(p["ts"] - p["first"])})
         out.sort(key=lambda r: (not r["online"], r["ago"]))
         return out
@@ -473,6 +508,17 @@ async def ping(req):
     return web.json_response({"ok": bool(key) and store.ping(key, name)}, headers=NOCACHE)
 
 
+async def event(req):
+    key = req.query.get("key", "").strip()[:64]
+    n = store.record_events(key, req.query.get("e", "")[:1500]) if key else 0
+    return web.json_response({"ok": n > 0}, headers=NOCACHE)
+
+
+async def activity(req):
+    need_admin(req)
+    return web.json_response(store.activity_view(), headers=NOCACHE)
+
+
 async def online(req):
     need_admin(req)
     return web.json_response(store.online_list(), headers=NOCACHE)
@@ -520,6 +566,8 @@ async def bot_api(req):
             return web.json_response({"licenses": rows[:int(d.get("limit", 15))], "total": len(rows)})
         elif act == "stats":
             return web.json_response(store.stats())
+        elif act == "activity":
+            return web.json_response(store.activity_view(int(d.get("limit", 15))))
         elif act == "online":
             return web.json_response({"users": store.online_list()})
         elif act == "announce":
@@ -833,7 +881,7 @@ def make_app():
     app = web.Application()
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
-        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
         web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
