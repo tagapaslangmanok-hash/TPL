@@ -39,6 +39,7 @@ ADMIN_IDS = {x.strip() for x in os.environ.get("ADMIN_IDS", "").split(",") if x.
 ADMIN_USER = os.environ.get("ADMIN_USER", "Manok")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 SESSION_SECRET = (os.environ.get("SESSION_SECRET") or secrets.token_hex(32)).encode()
+BOT_API_KEY = os.environ.get("BOT_API_KEY", "")  # lets an external bot.py talk to this site
 GH_TOKEN = os.environ.get("GH_TOKEN", "")
 GH_KEYS_REPO = os.environ.get("GH_KEYS_REPO", "tagapaslangmanok-hash/my-menu")  # public, read by menu
 GH_DATA_REPO = os.environ.get("GH_DATA_REPO", "")  # private backup of the full database
@@ -414,6 +415,30 @@ async def online(req):
     return web.json_response(store.online_list(), headers=NOCACHE)
 
 
+async def bot_api(req):
+    """Used by bot.py running on another host (Discord blocks Render's IPs)."""
+    k = req.headers.get("X-Bot-Key", "")
+    if not BOT_API_KEY or not hmac.compare_digest(k, BOT_API_KEY):
+        return web.json_response({"error": "unauthorized"}, status=401)
+    act = req.match_info["act"]
+    d = await req.json()
+    async with store.lock:
+        if act == "redeem":
+            lic, err = store.redeem(str(d.get("license", "")), str(d.get("machokey", "")),
+                                    str(d.get("user", "?"))[:32], str(d.get("discord_id", "")))
+            return web.json_response({"error": err} if err else {"license": lic_view(lic)})
+        if act == "genkey":
+            days = max(0, min(int(d.get("days", 0)), 3650))
+            amount = max(1, min(int(d.get("amount", 1)), 25))
+            return web.json_response({"keys": store.generate(days, amount), "plan": plan_label(days)})
+        if act == "revoke":
+            return web.json_response({"ok": store.revoke(str(d.get("key", "")))})
+        if act == "keyinfo":
+            l = store.find(str(d.get("key", "")))
+            return web.json_response({"license": lic_view(l)} if l else {"error": "Key not found."})
+    return web.json_response({"error": "unknown action"}, status=404)
+
+
 async def login(req):
     ip = req.headers.get("X-Forwarded-For", req.remote or "").split(",")[0].strip()
     c, t = fails.get(ip, (0, time.time()))
@@ -680,7 +705,7 @@ def make_app():
     app = web.Application()
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
-        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/login", login), web.post("/api/logout", logout),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
     ])
