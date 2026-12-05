@@ -87,6 +87,7 @@ class Store:
         self.licenses = []
         self.imports = []
         self.users = {}
+        self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
         self.lock = asyncio.Lock()
         self.dirty = asyncio.Event()
         self.can_push = False
@@ -224,6 +225,47 @@ class Store:
                 out.append(e)
         return json.dumps(out, indent=2)
 
+    def holder(self, machokey):
+        """Return (user, plan, expires, active) for a macho key, or None if it has no access."""
+        for x in self.imports:
+            if str(x.get("key")) == machokey:
+                exp = str(x.get("expires", "LIFETIME")).upper()
+                return x.get("user", "?"), "Admin", exp, True
+        for l in self.licenses:
+            if l["status"] == "claimed" and l["machokey"] == machokey:
+                return l["user"], l["plan"], l["expires"], self.status(l) == "Claimed"
+        return None
+
+    def ping(self, machokey, ingame):
+        h = self.holder(machokey)
+        if not h or not h[3]:
+            return False
+        t = time.time()
+        p = self.presence.get(machokey)
+        if p and t - p["ts"] > 600:
+            p["first"] = t  # new session
+        if not p:
+            p = self.presence[machokey] = {"first": t, "name": "", "ts": t}
+        p["ts"] = t
+        p["name"] = ingame[:40]
+        return True
+
+    def online_list(self):
+        t = time.time()
+        out = []
+        for mk, p in list(self.presence.items()):
+            age = t - p["ts"]
+            if age > 86400:
+                del self.presence[mk]
+                continue
+            h = self.holder(mk)
+            if not h:
+                continue
+            out.append({"user": h[0], "plan": h[1], "expires": h[2], "ingame": p["name"],
+                        "online": age <= 80, "ago": int(age), "session": int(p["ts"] - p["first"])})
+        out.sort(key=lambda r: (not r["online"], r["ago"]))
+        return out
+
     def find(self, key):
         key = (key or "").strip().upper()
         return next((l for l in self.licenses if l["key"].upper() == key), None)
@@ -359,6 +401,17 @@ async def validate(req):
             return web.json_response({"valid": store.status(l) == "Claimed", "status": store.status(l),
                                       "plan": l["plan"], "user": l["user"], "expires": l["expires"]}, headers=NOCACHE)
     return web.json_response({"valid": False, "status": "Not found"}, headers=NOCACHE)
+
+
+async def ping(req):
+    key = req.query.get("key", "").strip()[:64]
+    name = "".join(c for c in req.query.get("n", "") if c.isprintable())
+    return web.json_response({"ok": bool(key) and store.ping(key, name)}, headers=NOCACHE)
+
+
+async def online(req):
+    need_admin(req)
+    return web.json_response(store.online_list(), headers=NOCACHE)
 
 
 async def login(req):
@@ -627,7 +680,7 @@ def make_app():
     app = web.Application()
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
-        web.get("/api/validate", validate), web.post("/api/login", login), web.post("/api/logout", logout),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
     ])

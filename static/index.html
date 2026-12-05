@@ -45,7 +45,7 @@ button:active{transform:translateY(1px)}
 .btn-danger{color:var(--bad);border-color:#3a1c22;background:#160c0f}
 .btn-danger:hover{background:#221015;border-color:#5a2630}
 /* stats */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
 .stat{background:linear-gradient(180deg,var(--panel),#0a0a0f);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;overflow:hidden}
 .stat:after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;background:var(--c,#9b6bff);opacity:.10;filter:blur(10px)}
 .stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em}
@@ -157,6 +157,15 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
 .lbox{transform-style:preserve-3d;animation:lbox 7s ease-in-out infinite}
 @keyframes lbox{50%{transform:perspective(900px) rotateY(4deg) rotateX(-2deg)}}
 @media(prefers-reduced-motion:reduce){.cube,.floor,.orb,.lbox{animation:none}}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;box-shadow:0 0 10px var(--ok);animation:pulse 2s infinite}
+.live-dot.off{background:var(--dim);box-shadow:none;animation:none}
+.ulive{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin-bottom:8px;transform:translateZ(0)}
+.ulive:last-child{margin-bottom:0}
+.ulive .nm{font-weight:600}
+.ulive .meta{color:var(--mut);font-size:11.5px;margin-top:1px}
+.ulive .rt{margin-left:auto;text-align:right;font-size:11.5px;color:var(--mut)}
+.ulive.off{opacity:.55}
+.ulive .av{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,rgba(255,91,209,.25),rgba(123,77,255,.25));border:1px solid var(--line2)}
 @media(max-width:980px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -175,6 +184,7 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
   </header>
 
   <div class="stats">
+    <div class="stat" style="--c:#3ddc7a"><div class="n" id="sOnline">0</div><div class="l">Online now</div></div>
     <div class="stat" style="--c:#9b6bff"><div class="n" id="sTotal">0</div><div class="l">Total keys</div></div>
     <div class="stat" style="--c:#3ddc7a"><div class="n" id="sClaimed">0</div><div class="l">Active</div></div>
     <div class="stat" style="--c:#f0b840"><div class="n" id="sUnclaimed">0</div><div class="l">Unclaimed</div></div>
@@ -183,6 +193,11 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
 
   <div class="grid">
     <div>
+      <div class="card">
+        <h2><span class="live-dot"></span>Live users <span class="cnt" id="liveCnt"></span></h2>
+        <div id="live"><div class="empty" style="padding:14px 0">No one is using the menu right now</div></div>
+      </div>
+
       <div class="card">
         <h2>Generate keys</h2>
         <div class="row">
@@ -352,6 +367,27 @@ function render(){
   }
 }
 async function loadRows(){if(!admin)return;all=await api('/api/licenses');render()}
+function fmtDur(sec){const m=Math.floor(sec/60),h=Math.floor(m/60);return h>0?h+'h '+(m%60)+'m':m+'m'}
+async function loadOnline(){
+  if(!admin)return;
+  const list=await api('/api/online');
+  const on=list.filter(u=>u.online);
+  $('sOnline').textContent=on.length;
+  $('liveCnt').textContent='· '+on.length+' online';
+  const box=$('live');box.textContent='';
+  if(!list.length){box.append(el('div','empty','No one is using the menu right now'));box.firstChild.style.padding='14px 0';return}
+  for(const u of list){
+    const r=el('div','ulive'+(u.online?'':' off'));
+    r.append(el('div','av',(u.user||'?').slice(0,1).toUpperCase()));
+    const mid=el('div');const nm=el('div','nm');
+    const d=el('span','live-dot'+(u.online?'':' off'));nm.append(d,u.user);
+    mid.append(nm,el('div','meta',(u.ingame?'in-game: '+u.ingame+' · ':'')+u.plan));
+    const rt=el('div','rt');
+    rt.append(el('div','',u.online?('using for '+fmtDur(u.session)):('last seen '+fmtDur(u.ago)+' ago')));
+    rt.append(el('div','',u.expires==='LIFETIME'||u.expires==='LIFETIME'.toLowerCase()?'LIFETIME':'exp '+u.expires));
+    r.append(mid,rt);box.append(r);
+  }
+}
 async function loadRaw(){
   try{
     const r=await fetch('/keys.json',{cache:'no-store'});$('raw').textContent=JSON.stringify(await r.json(),null,2);
@@ -373,7 +409,7 @@ async function loadUsers(){
     }
   }catch(e){}
 }
-async function refresh(){await Promise.all([loadRows().catch(()=>{}),loadRaw()])}
+async function refresh(){await Promise.all([loadRows().catch(()=>{}),loadOnline().catch(()=>{}),loadRaw()])}
 
 $('gen').onclick=async()=>{
   try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});
