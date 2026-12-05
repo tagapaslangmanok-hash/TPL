@@ -1,0 +1,469 @@
+"""Amanamin License - Discord bot + live key API + admin panel (one process).
+
+Endpoints
+  GET  /                 admin panel (login required for actions)
+  GET  /keys.json        LIVE key list read by the Lua menu (served from memory, never cached)
+  GET  /api/validate?key=...   check a license or macho key
+  POST /api/login | /api/logout, GET /api/me
+  GET  /api/licenses, POST /api/generate, POST /api/revoke   (admin session)
+
+Discord slash commands
+  /redeem license machokey   - user redeems a license key
+  /genkey days amount        - admin: make keys (days = 0 -> lifetime)
+  /revoke key                - admin: revoke a license
+  /keyinfo key               - admin: look up a license
+"""
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import aiohttp
+from aiohttp import web
+
+import discord
+from discord import app_commands
+
+BASE = Path(__file__).parent
+PHT = timezone(timedelta(hours=8))
+
+DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
+GUILD_ID = os.environ.get("GUILD_ID", "")
+ADMIN_IDS = {x.strip() for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip()}
+ADMIN_USER = os.environ.get("ADMIN_USER", "Defi")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+SESSION_SECRET = (os.environ.get("SESSION_SECRET") or secrets.token_hex(32)).encode()
+GH_TOKEN = os.environ.get("GH_TOKEN", "")
+GH_KEYS_REPO = os.environ.get("GH_KEYS_REPO", "tagapaslangmanok-hash/my-menu")  # public, read by menu
+GH_DATA_REPO = os.environ.get("GH_DATA_REPO", "")  # private backup of the full database
+GH_BRANCH = os.environ.get("GH_BRANCH", "main")
+DATA_DIR = Path(os.environ.get("DATA_DIR", BASE / "data"))
+PORT = int(os.environ.get("PORT", "8080"))
+
+PLANS = {"1": 1, "3": 3, "7": 7, "15": 15, "30": 30, "lifetime": 0}
+
+
+def now():
+    return datetime.now(PHT)
+
+
+def fmt_exp(dt):
+    return dt.strftime("%Y-%m-%d %H:%M")  # 24h - the format the Lua menu parses
+
+
+def parse_exp(s):
+    return datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=PHT)
+
+
+def plan_label(days):
+    return "Lifetime" if not days else f"{days} Day" + ("s" if days != 1 else "")
+
+
+def gen_license(days):
+    tag = "LFT" if not days else ("DLY" if days < 30 else "MTH")
+    a = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"
+    part = lambda: "".join(secrets.choice(a) for _ in range(4))
+    return f"AMN-{tag}-{part()}-{part()}"
+
+
+# --------------------------------------------------------------------------- store
+class Store:
+    """licenses: list of dicts; imports: raw keys.json entries kept verbatim (existing admins)."""
+
+    def __init__(self):
+        self.licenses = []
+        self.imports = []
+        self.lock = asyncio.Lock()
+        self.dirty = asyncio.Event()
+        self.can_push = False
+        self.session = None
+
+    # -- persistence
+    def _file(self):
+        return DATA_DIR / "db.json"
+
+    def _load_local(self):
+        try:
+            d = json.loads(self._file().read_text("utf-8"))
+            self.licenses, self.imports = d["licenses"], d["imports"]
+            return True
+        except Exception:
+            return False
+
+    def _save_local(self):
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = self._file().with_suffix(".tmp")
+        tmp.write_text(json.dumps({"licenses": self.licenses, "imports": self.imports}, indent=2), "utf-8")
+        os.replace(tmp, self._file())
+
+    async def load(self, session):
+        self.session = session
+        if self._load_local():
+            self.can_push = True
+            return
+        if GH_TOKEN and GH_DATA_REPO:
+            status, body = await self.gh_get(GH_DATA_REPO, "db.json")
+            if status == 200:
+                d = json.loads(body)
+                self.licenses, self.imports = d["licenses"], d["imports"]
+                self._save_local()
+                self.can_push = True
+                print("[store] restored database from GitHub backup")
+                return
+            if status != 404:
+                print(f"[store] could not read backup (HTTP {status}); NOT pushing to avoid overwriting data")
+                return
+        seed = BASE / "seed_keys.json"
+        if seed.exists():
+            self.imports = json.loads(seed.read_text("utf-8"))
+        self.can_push = True
+        self._save_local()
+        print("[store] fresh database (seeded)")
+
+    # -- github helpers
+    def _h(self):
+        return {"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json",
+                "User-Agent": "amn-license"}
+
+    async def gh_get(self, repo, path):
+        url = f"https://api.github.com/repos/{repo}/contents/{path}?ref={GH_BRANCH}"
+        try:
+            async with self.session.get(url, headers={**self._h(), "Accept": "application/vnd.github.raw+json"}) as r:
+                return r.status, (await r.text()) if r.status == 200 else ""
+        except Exception as e:
+            print("[gh] get error", e)
+            return 0, ""
+
+    async def gh_put(self, repo, path, text):
+        url = f"https://api.github.com/repos/{repo}/contents/{path}"
+        sha = None
+        async with self.session.get(url + f"?ref={GH_BRANCH}", headers=self._h()) as r:
+            if r.status == 200:
+                sha = (await r.json()).get("sha")
+        payload = {"message": f"update {path}", "branch": GH_BRANCH,
+                   "content": base64.b64encode(text.encode()).decode()}
+        if sha:
+            payload["sha"] = sha
+        async with self.session.put(url, headers=self._h(), json=payload) as r:
+            if r.status not in (200, 201):
+                print("[gh] put failed", repo, path, r.status, (await r.text())[:200])
+
+    async def pusher(self):
+        """Debounced background sync to GitHub (keys.json mirror + private DB backup)."""
+        while True:
+            await self.dirty.wait()
+            await asyncio.sleep(2)
+            self.dirty.clear()
+            if not (GH_TOKEN and self.can_push):
+                continue
+            try:
+                if GH_KEYS_REPO:
+                    await self.gh_put(GH_KEYS_REPO, "keys.json", self.keys_json())
+                if GH_DATA_REPO:
+                    await self.gh_put(GH_DATA_REPO, "db.json",
+                                      json.dumps({"licenses": self.licenses, "imports": self.imports}, indent=2))
+            except Exception as e:
+                print("[gh] sync error", e)
+                self.dirty.set()
+                await asyncio.sleep(15)
+
+    def changed(self):
+        self._save_local()
+        self.dirty.set()
+
+    # -- logic
+    def status(self, lic):
+        if lic["status"] == "unclaimed":
+            return "Unclaimed"
+        if lic.get("expires") and lic["expires"] != "LIFETIME" and parse_exp(lic["expires"]) <= now():
+            return "Expired"
+        return "Claimed"
+
+    def keys_json(self):
+        out = [dict(x) for x in self.imports]
+        for l in self.licenses:
+            if l["status"] == "claimed":
+                out.append({"key": l["machokey"], "machokey": l["machokey"], "user": l["user"],
+                            "expires": l["expires"], "license": l["key"]})
+        return json.dumps(out, indent=2)
+
+    def find(self, key):
+        key = (key or "").strip().upper()
+        return next((l for l in self.licenses if l["key"].upper() == key), None)
+
+    def generate(self, days, count):
+        made = []
+        for _ in range(count):
+            k = gen_license(days)
+            while self.find(k):
+                k = gen_license(days)
+            lic = {"key": k, "days": days, "plan": plan_label(days), "status": "unclaimed",
+                   "machokey": "", "user": "", "discord_id": "", "expires": "", "created": fmt_exp(now())}
+            self.licenses.append(lic)
+            made.append(k)
+        self.changed()
+        return made
+
+    def redeem(self, key, machokey, user, discord_id):
+        lic = self.find(key)
+        if not lic:
+            return None, "Invalid key."
+        if lic["status"] != "unclaimed":
+            return None, "That key was already redeemed."
+        machokey = machokey.strip()
+        if not machokey or len(machokey) > 64:
+            return None, "Invalid macho key."
+        for l in self.licenses:
+            if l["status"] == "claimed" and l["machokey"] == machokey and self.status(l) == "Claimed":
+                return None, "That macho key already has an active license."
+        if any(str(x.get("key")) == machokey for x in self.imports):
+            return None, "That macho key already has access."
+        lic.update(status="claimed", machokey=machokey, user=user, discord_id=str(discord_id))
+        lic["expires"] = "LIFETIME" if not lic["days"] else fmt_exp(now() + timedelta(days=lic["days"]))
+        self.changed()
+        return lic, None
+
+    def revoke(self, key):
+        lic = self.find(key)
+        if not lic:
+            return False
+        self.licenses.remove(lic)
+        self.changed()
+        return True
+
+
+store = Store()
+
+# --------------------------------------------------------------------------- sessions
+def make_token(user):
+    exp = int(time.time()) + 7 * 86400
+    body = base64.urlsafe_b64encode(json.dumps({"u": user, "e": exp}).encode()).decode()
+    sig = hmac.new(SESSION_SECRET, body.encode(), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
+
+
+def read_token(tok):
+    try:
+        body, sig = tok.split(".")
+        good = hmac.new(SESSION_SECRET, body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, good):
+            return None
+        d = json.loads(base64.urlsafe_b64decode(body))
+        return d["u"] if d["e"] > time.time() else None
+    except Exception:
+        return None
+
+
+def session_user(req):
+    return read_token(req.cookies.get("amn", ""))
+
+
+def need_admin(req):
+    u = session_user(req)
+    if not u:
+        raise web.HTTPUnauthorized(text=json.dumps({"error": "login required"}), content_type="application/json")
+    return u
+
+
+NOCACHE = {"Cache-Control": "no-store, max-age=0", "Access-Control-Allow-Origin": "*"}
+fails = {}  # ip -> (count, first_ts) simple brute-force guard
+
+
+# --------------------------------------------------------------------------- http
+async def index(req):
+    return web.FileResponse(BASE / "static" / "index.html", headers={"Cache-Control": "no-store"})
+
+
+async def keys_json(req):
+    return web.Response(text=store.keys_json(), content_type="application/json", headers=NOCACHE)
+
+
+async def health(req):
+    return web.json_response({"ok": True, "time": fmt_exp(now())}, headers=NOCACHE)
+
+
+async def validate(req):
+    key = req.query.get("key", "").strip()
+    lic = store.find(key)
+    if lic:
+        return web.json_response({"valid": store.status(lic) == "Claimed", "status": store.status(lic),
+                                  "plan": lic["plan"], "user": lic["user"], "expires": lic["expires"]},
+                                 headers=NOCACHE)
+    for l in store.licenses:
+        if l["machokey"] == key and l["status"] == "claimed":
+            return web.json_response({"valid": store.status(l) == "Claimed", "status": store.status(l),
+                                      "plan": l["plan"], "user": l["user"], "expires": l["expires"]}, headers=NOCACHE)
+    return web.json_response({"valid": False, "status": "Not found"}, headers=NOCACHE)
+
+
+async def login(req):
+    ip = req.headers.get("X-Forwarded-For", req.remote or "").split(",")[0].strip()
+    c, t = fails.get(ip, (0, time.time()))
+    if time.time() - t > 600:
+        c, t = 0, time.time()
+    if c >= 8:
+        return web.json_response({"error": "too many attempts, try later"}, status=429)
+    d = await req.json()
+    ok = (ADMIN_PASSWORD and hmac.compare_digest(str(d.get("password", "")), ADMIN_PASSWORD)
+          and hmac.compare_digest(str(d.get("user", "")).lower(), ADMIN_USER.lower()))
+    if not ok:
+        fails[ip] = (c + 1, t)
+        return web.json_response({"error": "wrong username or password"}, status=401)
+    resp = web.json_response({"user": ADMIN_USER})
+    resp.set_cookie("amn", make_token(ADMIN_USER), max_age=7 * 86400, httponly=True, samesite="Strict",
+                    secure=req.headers.get("X-Forwarded-Proto", req.scheme) == "https")
+    return resp
+
+
+async def logout(req):
+    resp = web.json_response({"ok": True})
+    resp.del_cookie("amn")
+    return resp
+
+
+async def me(req):
+    return web.json_response({"user": session_user(req)}, headers=NOCACHE)
+
+
+def lic_view(l):
+    return {**l, "status": store.status(l)}
+
+
+async def licenses(req):
+    need_admin(req)
+    return web.json_response([lic_view(l) for l in reversed(store.licenses)], headers=NOCACHE)
+
+
+async def generate(req):
+    need_admin(req)
+    d = await req.json()
+    plan = str(d.get("plan", "3"))
+    if plan not in PLANS:
+        return web.json_response({"error": "bad plan"}, status=400)
+    count = max(1, min(int(d.get("count", 1)), 50))
+    async with store.lock:
+        made = store.generate(PLANS[plan], count)
+    return web.json_response({"keys": made}, headers=NOCACHE)
+
+
+async def revoke(req):
+    need_admin(req)
+    d = await req.json()
+    async with store.lock:
+        ok = store.revoke(d.get("key", ""))
+    return web.json_response({"ok": ok}, headers=NOCACHE)
+
+
+# --------------------------------------------------------------------------- discord
+intents = discord.Intents.none()
+client = discord.Client(intents=intents)
+tree = app_commands.CommandTree(client)
+
+
+def is_admin(i: discord.Interaction):
+    if str(i.user.id) in ADMIN_IDS:
+        return True
+    perms = getattr(i.user, "guild_permissions", None)
+    return bool(perms and perms.administrator)
+
+
+@tree.command(name="redeem", description="Redeem a license key for the menu")
+@app_commands.describe(license="Your license key (AMN-XXX-XXXX-XXXX)", machokey="Your Macho authentication key")
+async def redeem(i: discord.Interaction, license: str, machokey: str):
+    async with store.lock:
+        lic, err = store.redeem(license, machokey, i.user.name, i.user.id)
+    if err:
+        return await i.response.send_message(f"❌ {err}", ephemeral=True)
+    exp = "never (Lifetime)" if lic["expires"] == "LIFETIME" else f"{lic['expires']} PHT"
+    await i.response.send_message(
+        f"✅ Redeemed **{lic['key']}**\nPlan: **{lic['plan']}**\nExpires: **{exp}**\n"
+        f"Active na agad sa menu mo.", ephemeral=True)
+
+
+@tree.command(name="genkey", description="(Admin) Generate license keys")
+@app_commands.describe(days="Days the menu can be used (0 = lifetime)", amount="How many keys (1-25)")
+@app_commands.default_permissions(administrator=True)
+async def genkey(i: discord.Interaction, days: app_commands.Range[int, 0, 3650], amount: app_commands.Range[int, 1, 25] = 1):
+    if not is_admin(i):
+        return await i.response.send_message("❌ Admins only.", ephemeral=True)
+    async with store.lock:
+        made = store.generate(days, amount)
+    await i.response.send_message(f"🔑 **{plan_label(days)}** x{amount}\n```\n" + "\n".join(made) + "\n```",
+                                  ephemeral=True)
+
+
+@tree.command(name="revoke", description="(Admin) Revoke a license key")
+@app_commands.default_permissions(administrator=True)
+async def revoke_cmd(i: discord.Interaction, key: str):
+    if not is_admin(i):
+        return await i.response.send_message("❌ Admins only.", ephemeral=True)
+    async with store.lock:
+        ok = store.revoke(key)
+    await i.response.send_message("✅ Revoked." if ok else "❌ Key not found.", ephemeral=True)
+
+
+@tree.command(name="keyinfo", description="(Admin) Look up a license key")
+@app_commands.default_permissions(administrator=True)
+async def keyinfo(i: discord.Interaction, key: str):
+    if not is_admin(i):
+        return await i.response.send_message("❌ Admins only.", ephemeral=True)
+    l = store.find(key)
+    if not l:
+        return await i.response.send_message("❌ Key not found.", ephemeral=True)
+    await i.response.send_message(
+        f"**{l['key']}** · {l['plan']} · {store.status(l)}\nUser: {l['user'] or '-'}\n"
+        f"Macho key: {l['machokey'] or '-'}\nExpires: {l['expires'] or '-'}", ephemeral=True)
+
+
+@client.event
+async def on_ready():
+    if GUILD_ID:
+        g = discord.Object(id=int(GUILD_ID))
+        tree.copy_global_to(guild=g)
+        await tree.sync(guild=g)
+    else:
+        await tree.sync()
+    print(f"[bot] online as {client.user}")
+
+
+# --------------------------------------------------------------------------- main
+async def on_startup(app):
+    app["http"] = aiohttp.ClientSession()
+    await store.load(app["http"])
+    app["tasks"] = [asyncio.create_task(store.pusher())]
+    if DISCORD_TOKEN:
+        app["tasks"].append(asyncio.create_task(client.start(DISCORD_TOKEN)))
+    else:
+        print("[bot] DISCORD_TOKEN not set - bot disabled")
+    if not ADMIN_PASSWORD:
+        print("[warn] ADMIN_PASSWORD not set - panel login disabled")
+
+
+async def on_cleanup(app):
+    for t in app["tasks"]:
+        t.cancel()
+    await client.close()
+    await app["http"].close()
+
+
+def make_app():
+    app = web.Application()
+    app.add_routes([
+        web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
+        web.get("/api/validate", validate), web.post("/api/login", login), web.post("/api/logout", logout),
+        web.get("/api/me", me), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
+        web.post("/api/revoke", revoke),
+    ])
+    app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
+    return app
+
+
+if __name__ == "__main__":
+    web.run_app(make_app(), port=PORT, print=lambda *_: print(f"[web] listening on :{PORT}"))
