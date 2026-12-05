@@ -562,8 +562,7 @@ tree = app_commands.CommandTree(client)
 def is_admin(i: discord.Interaction):
     if str(i.user.id) in ADMIN_IDS:
         return True
-    perms = getattr(i.user, "guild_permissions", None)
-    return bool(perms and perms.administrator)
+    return bool(i.permissions.administrator)
 
 
 @tree.command(name="redeem", description="Redeem a license key for the menu")
