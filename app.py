@@ -548,7 +548,18 @@ async def on_ready():
 
 
 # --------------------------------------------------------------------------- main
+async def watchdog():
+    for sec in (20, 60, 180):
+        await asyncio.sleep(sec if sec == 20 else sec)
+        if client.is_ready():
+            return
+        print(f"[bot] still not connected after ~{sec}s (see discord logs above; Discord may be rate-limiting this host)")
+
+
 async def run_bot():
+    import logging
+    discord.utils.setup_logging(level=logging.INFO)
+    asyncio.create_task(watchdog())
     try:
         await client.start(DISCORD_TOKEN)
     except discord.LoginFailure:
