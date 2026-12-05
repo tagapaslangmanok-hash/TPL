@@ -61,6 +61,13 @@ def parse_exp(s):
     return datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=PHT)
 
 
+def add_months(dt, n):
+    import calendar
+    m = dt.month - 1 + n
+    y, m = dt.year + m // 12, m % 12 + 1
+    return dt.replace(year=y, month=m, day=min(dt.day, calendar.monthrange(y, m)[1]))
+
+
 def plan_label(days):
     return "Lifetime" if not days else f"{days} Day" + ("s" if days != 1 else "")
 
@@ -210,8 +217,11 @@ class Store:
         out = [dict(x) for x in self.imports]
         for l in self.licenses:
             if l["status"] == "claimed":
-                out.append({"key": l["machokey"], "machokey": l["machokey"], "user": l["user"],
-                            "expires": l["expires"], "license": l["key"]})
+                e = {"key": l["machokey"], "machokey": l["machokey"], "user": l["user"],
+                     "expires": l["expires"], "license": l["key"]}
+                if l.get("admin"):
+                    e["admin"] = True
+                out.append(e)
         return json.dumps(out, indent=2)
 
     def find(self, key):
@@ -247,6 +257,28 @@ class Store:
             return None, "That macho key already has access."
         lic.update(status="claimed", machokey=machokey, user=user, discord_id=str(discord_id))
         lic["expires"] = "LIFETIME" if not lic["days"] else fmt_exp(now() + timedelta(days=lic["days"]))
+        self.changed()
+        return lic, None
+
+    def add_user(self, user, machokey, months, admin):
+        user, machokey = user.strip(), machokey.strip()
+        if not user or len(user) > 32:
+            return None, "Name required (max 32 chars)."
+        if not machokey or len(machokey) > 64:
+            return None, "Macho key required."
+        if any(str(x.get("key")) == machokey for x in self.imports) or any(
+                l["status"] == "claimed" and l["machokey"] == machokey and self.status(l) == "Claimed"
+                for l in self.licenses):
+            return None, "That macho key already has access."
+        k = gen_license(0 if not months else 30)
+        while self.find(k):
+            k = gen_license(0 if not months else 30)
+        exp = "LIFETIME" if not months else fmt_exp(add_months(now(), months))
+        lic = {"key": k, "days": 0 if not months else months * 30,
+               "plan": "Lifetime" if not months else f"{months} Month" + ("s" if months != 1 else ""),
+               "status": "claimed", "machokey": machokey, "user": user, "discord_id": "", "expires": exp,
+               "created": fmt_exp(now()), "admin": bool(admin), "manual": True}
+        self.licenses.append(lic)
         self.changed()
         return lic, None
 
@@ -418,6 +450,22 @@ async def generate(req):
     return web.json_response({"keys": made}, headers=NOCACHE)
 
 
+async def add_user(req):
+    need_admin(req)
+    d = await req.json()
+    try:
+        months = int(d.get("months", 0))
+    except (TypeError, ValueError):
+        months = -1
+    if not 0 <= months <= 120:
+        return web.json_response({"error": "months must be 0-120 (0 = lifetime)"}, status=400)
+    async with store.lock:
+        lic, err = store.add_user(str(d.get("user", "")), str(d.get("machokey", "")), months, d.get("admin", True))
+    if err:
+        return web.json_response({"error": err}, status=400)
+    return web.json_response({"ok": True, "license": lic_view(lic)}, headers=NOCACHE)
+
+
 async def revoke(req):
     need_admin(req)
     d = await req.json()
@@ -527,7 +575,7 @@ def make_app():
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
         web.get("/api/validate", validate), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
-        web.post("/api/revoke", revoke),
+        web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
     ])
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
