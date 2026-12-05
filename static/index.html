@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tagapaslang Menu</title>
-<link rel="icon" type="image/png" href="/logo.png">
+<link rel="icon" type="image/png" href="/logo-sm.png">
 <style>
 :root{
   --bg:#07070b;--panel:#0d0d13;--panel2:#12121a;--line:#1c1c27;--line2:#2a2a38;
@@ -269,6 +269,24 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 @media(max-width:900px){.hero3d{grid-template-columns:1fr;padding:22px 20px}.h3-stage{height:200px}.hero3d h1{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.cube,.ring,.floor,.page{animation:none}.h3-tilt,.lbox{transform:none}}
 
+/* ---------- polish ---------- */
+:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+.sortable{cursor:pointer;user-select:none;white-space:nowrap}.sortable:hover{color:var(--txt)}
+.sortable.asc:after{content:" ▲";font-size:9px}.sortable.desc:after{content:" ▼";font-size:9px}
+.pager{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pager select{padding:6px 10px;border-radius:8px;font-size:12px}
+.pager button:disabled{opacity:.4;cursor:default}
+@keyframes shim{to{background-position:-200% 0}}
+.ucards:empty:before,#liveMini:empty:before,.feed:empty:before{content:"";display:block;height:58px;border-radius:14px;background:linear-gradient(90deg,#12121a 25%,#1b1b28 50%,#12121a 75%);background-size:200% 100%;animation:shim 1.3s linear infinite}
+#pal{place-items:start center;padding-top:14vh}
+.pal{padding:10px;width:min(560px,92vw)}
+.pal input{width:100%;padding:13px 14px;font-size:15px}
+#palList{max-height:340px;overflow:auto;margin-top:8px}
+.palit{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 12px}
+.palit small{color:var(--dim)}
+.palit.on{background:rgba(155,107,255,.18);border-color:rgba(155,107,255,.3)}
+.main{min-width:0}
+
 /* ---------- responsive ---------- */
 @media(max-width:1180px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
 @media(max-width:900px){
@@ -290,7 +308,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 <div id="app">
   <aside class="side">
     <div class="brand">
-      <img class="brandlogo" src="/logo.png" alt="">
+      <img class="brandlogo" src="/logo-sm.png" alt="">
       <div><b>Tagapaslang</b><span class="tag">ADVANCE LUA MENU</span></div>
     </div>
     <nav class="nav" id="nav">
@@ -298,6 +316,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
       <button data-p="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Live<span class="badge-n" id="navOnline">0</span></button>
       <button data-p="keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>Keys</button>
       <button data-p="script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg>Script</button>
+      <button data-p="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Audit</button>
       <button data-p="accounts" id="navAcc" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 010 8M22 21c0-3-2-5-4-6"/></svg>Accounts</button>
       <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</button>
     </nav>
@@ -310,7 +329,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
   <main class="main">
     <div class="top">
       <div><h1 id="pTitle">Overview</h1><div class="sub" id="pSub">Everything at a glance</div></div>
-      <div class="clock"><div class="pill"><span class="dot" id="dot2"></span><span id="clock">—</span></div><button id="ref">↻ Refresh</button></div>
+      <div class="clock"><div class="pill"><span class="dot" id="dot2"></span><span id="clock">—</span></div><button class="btn-sm" id="palBtn" aria-label="Open command palette (Ctrl+K)" title="Command palette">⌘K</button><button id="ref" aria-label="Refresh">↻ Refresh</button></div>
     </div>
 
     <!-- ===== OVERVIEW ===== -->
@@ -329,8 +348,8 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
             <div class="f f2"><b id="cbAct">0</b><span>Active keys</span></div>
             <div class="f f3"><b id="cbUn">0</b><span>Unclaimed</span></div>
             <div class="f f4"><b id="cbEx">0</b><span>Expired</span></div>
-            <div class="f f5"><img src="/logo.png" alt=""></div>
-            <div class="f f6"><img src="/logo.png" alt=""></div>
+            <div class="f f5"><img src="/logo-sm.png" alt=""></div>
+            <div class="f f6"><img src="/logo-sm.png" alt=""></div>
           </div>
         </div></div>
       </div>
@@ -388,10 +407,10 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
         <div class="tabs" id="tabs">
           <button class="tab on" data-f="All">All</button><button class="tab" data-f="Unclaimed">Unclaimed</button>
           <button class="tab" data-f="Claimed">Active</button><button class="tab" data-f="Expired">Expired</button><button class="tab" data-f="Suspended">Suspended</button>
-          <button class="btn-sm" id="cpUn" style="margin-left:auto" title="Copy every unclaimed key">⧉ Copy unclaimed</button>
+          <button class="btn-sm" id="cpUn" style="margin-left:auto" title="Copy unclaimed keys (up to 200)">⧉ Copy unclaimed</button><button class="btn-sm" id="csvBtn" title="Export the filtered list as CSV">⬇ CSV</button>
         </div>
-        <div class="tw"><table><thead><tr><th>Key</th><th>Plan</th><th>Status</th><th>User</th><th>Expiry (PHT)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-        <button class="more" id="more" style="display:none"></button>
+        <div class="tw"><table><thead id="keysHead"><tr><th class="sortable" data-sort="created">Key</th><th class="sortable" data-sort="plan">Plan</th><th class="sortable" data-sort="status">Status</th><th class="sortable" data-sort="user">User</th><th class="sortable" data-sort="expires">Expiry (PHT)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="pager"><span class="sub" id="pgInfo"></span><span class="grow"></span><select id="pgSize" aria-label="Rows per page"><option value="25" selected>25 / page</option><option value="50">50 / page</option><option value="100">100 / page</option></select><button class="btn-sm" id="pgPrev">← Prev</button><button class="btn-sm" id="pgNext">Next →</button></div>
       </div>
     </section>
 
@@ -439,6 +458,11 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
       </div>
     </section>
 
+    <!-- ===== AUDIT ===== -->
+    <section class="page" data-page="audit">
+      <div class="card"><h2>Audit log <span class="cnt">· last 200 actions</span></h2><div class="feed" id="auditList" style="max-height:none"></div></div>
+    </section>
+
     <!-- ===== ACCOUNTS ===== -->
     <section class="page" data-page="accounts">
       <div class="grid g2e">
@@ -471,7 +495,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 
 <div id="login">
   <div class="lbox">
-    <img src="/logo.png" alt="Tagapaslang">
+    <img src="/logo-sm.png" alt="Tagapaslang">
     <h1>Tagapaslang Menu</h1><span class="tag">ADVANCE LUA MENU</span>
     <input id="lu" placeholder="Username" autocomplete="username">
     <input id="lp" type="password" placeholder="Password" autocomplete="current-password">
@@ -480,15 +504,17 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
   </div>
 </div>
 <div class="modalbg" id="mbg"><div class="modal"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end"><button id="mNo">Cancel</button><button class="btn-pri" id="mYes">Confirm</button></div></div></div>
-<div id="toasts"></div>
+<div class="modalbg" id="pal"><div class="modal pal" role="dialog" aria-label="Command palette"><input id="palIn" placeholder="Type a command…  (Esc to close)" autocomplete="off"><div id="palList"></div></div></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 
 <script>
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const NS='http://www.w3.org/2000/svg';
 const sv=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
-let admin=null,role=null,all=[],filter='All',page='overview',limit=50,scFile=null,luaDirty=false;
-const TITLES={overview:['Overview','Everything at a glance'],live:['Live','Who is using the menu right now'],keys:['Keys','Generate, add and manage licenses'],accounts:['Accounts','Admin access to this panel'],script:['Script','Publish the Lua and control /redeemlua'],settings:['Settings','Announcements, maintenance and tools']};
+let admin=null,role=null,filter='All',page='overview',scFile=null,luaDirty=false,SUM=null,KEYS={total:0,rows:[]},kSeq=0;
+const kq={q:'',sort:'created',dir:'desc',off:0,limit:25};
+const TITLES={overview:['Overview','Everything at a glance'],live:['Live','Who is using the menu right now'],keys:['Keys','Generate, add and manage licenses'],accounts:['Accounts','Admin access to this panel'],script:['Script','Publish the Lua and control /redeemlua'],audit:['Audit','Who did what in this panel'],settings:['Settings','Announcements, maintenance and tools']};
 
 /* ---------- helpers ---------- */
 function toast(m,t){const x=el('div','toast '+(t||'ok'),m);$('toasts').append(x);setTimeout(()=>x.remove(),2800)}
@@ -523,9 +549,10 @@ function go(p){
   if(!TITLES[p])p='overview';
   page=p;history.replaceState(null,'','#'+p);
   document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.dataset.page===p));
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.p===p;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false')});
   $('pTitle').textContent=TITLES[p][0];$('pSub').textContent=TITLES[p][1];
-  refresh();
+  if(SUM)renderSummary();
+  refresh(true);
 }
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.p)};
 
@@ -636,36 +663,62 @@ function renderDiag(d){
     d.rejected.slice(0,4).forEach((x,i)=>{if(i)r.append(' · ');r.append(el('code','',x.key),' '+x.why+' '+ago(x.ts))});sm.append(r)}
 }
 function renderStats(){
-  const c={Claimed:0,Unclaimed:0,Expired:0,Suspended:0};all.forEach(l=>c[l.status]++);
-  $('sTotal').textContent=all.length;$('sClaimed').textContent=c.Claimed;$('sUnclaimed').textContent=c.Unclaimed;$('sExpired').textContent=c.Expired;
-  $('sSusp').textContent=c.Suspended+' suspended';drawDonut(c,all.length);
-  $('cbAct').textContent=c.Claimed;$('cbUn').textContent=c.Unclaimed;$('cbEx').textContent=c.Expired;heroUpdate();renderExpiring();
+  const c=SUM.stats,total=c.total;
+  $('sTotal').textContent=total;$('sClaimed').textContent=c.Claimed;$('sUnclaimed').textContent=c.Unclaimed;$('sExpired').textContent=c.Expired;
+  $('sSusp').textContent=c.Suspended+' suspended';drawDonut(c,total);
+  $('cbAct').textContent=c.Claimed;$('cbUn').textContent=c.Unclaimed;$('cbEx').textContent=c.Expired;heroUpdate();
+  const lab={All:['All',total],Unclaimed:['Unclaimed',c.Unclaimed],Claimed:['Active',c.Claimed],Expired:['Expired',c.Expired],Suspended:['Suspended',c.Suspended]};
+  document.querySelectorAll('.tab').forEach(b=>{const l=lab[b.dataset.f];if(l)b.textContent=l[0]+' · '+l[1]});
+}
+async function loadKeys(){
+  const my=++kSeq,p=new URLSearchParams({status:filter,q:kq.q,sort:kq.sort,dir:kq.dir,limit:kq.limit,offset:kq.off});
+  const j=await api('/api/keys?'+p);
+  if(my!==kSeq)return;                       // a newer request superseded this one
+  if(kq.off>0&&!j.rows.length&&j.total>0){kq.off=Math.max(0,Math.floor((j.total-1)/kq.limit)*kq.limit);return loadKeys()}
+  KEYS=j;lastKeys=Date.now();renderRows();
 }
 function renderRows(){
-  const q=$('search').value.trim().toLowerCase();
-  const list=all.filter(l=>(filter==='All'||l.status===filter)&&(!q||[l.key,l.user,l.machokey,l.plan].join(' ').toLowerCase().includes(q)));
-  $('shown').textContent='· '+list.length;
-  $('more').style.display=list.length>limit?'block':'none';$('more').textContent='Show more ('+(list.length-limit)+' left)';
-  const tb=$('rows');tb.textContent='';
-  if(!list.length){const tr=el('tr'),td=el('td','empty',all.length?'No keys match':'No keys yet — generate one');td.colSpan=6;tr.append(td);tb.append(tr);return}
-  for(const l of list.slice(0,limit)){
+  const rows=KEYS.rows,tb=$('rows');tb.textContent='';
+  $('shown').textContent='· '+KEYS.total;
+  const a=KEYS.total?kq.off+1:0,b=Math.min(kq.off+kq.limit,KEYS.total);
+  $('pgInfo').textContent=KEYS.total?(a+'–'+b+' of '+KEYS.total):'0 results';
+  $('pgPrev').disabled=kq.off<=0;$('pgNext').disabled=kq.off+kq.limit>=KEYS.total;
+  document.querySelectorAll('#keysHead th[data-sort]').forEach(th=>{th.classList.remove('asc','desc');if(th.dataset.sort===kq.sort)th.classList.add(kq.dir)});
+  if(!rows.length){const tr=el('tr'),td=el('td','empty',kq.q||filter!=='All'?'No keys match':'No keys yet — generate one');td.colSpan=6;tr.append(td);tb.append(tr);return}
+  for(const l of rows){
     const tr=el('tr');const k=el('td'),kc=el('div','keycell');kc.append(el('span','mono',l.key));
     const cb=el('button','cp','copy');cb.onclick=()=>copy(l.key,'Key copied');kc.append(cb);k.append(kc);
     tr.append(k,el('td','',l.plan));
-    const s=el('td');s.append(el('span','badge b-'+l.status,l.status==='Claimed'?'Active':l.status));tr.append(s);
+    const st=el('td');st.append(el('span','badge b-'+l.status,l.status==='Claimed'?'Active':l.status));tr.append(st);
     const u=el('td','',l.user||'—');if(l.machokey)u.title='Macho key: '+l.machokey;tr.append(u);
     const e=el('td');
     if(l.status==='Unclaimed')e.textContent='—';
     else{e.append(el('span','',l.expires==='LIFETIME'?'LIFETIME':l.expires));const tl=timeLeft(l.expires);if(tl)e.append(el('span','left',tl))}
     tr.append(e);
-    const a=el('td');a.style.cssText='text-align:right;white-space:nowrap';
+    const ac=el('td');ac.style.cssText='text-align:right;white-space:nowrap';
     if(l.status==='Claimed'||l.status==='Suspended'){
       const sp=el('button','btn-sm',l.status==='Suspended'?'Resume':'Suspend');sp.style.marginRight='6px';
-      sp.onclick=async()=>{try{await api('/api/suspend',{key:l.key,flag:l.status!=='Suspended'});toast(l.status==='Suspended'?'Resumed':'Suspended');refresh()}catch(x){toast(x.message,'err')}};a.append(sp)}
+      sp.onclick=async()=>{try{await api('/api/suspend',{key:l.key,flag:l.status!=='Suspended'});toast(l.status==='Suspended'?'Resumed':'Suspended');refresh(true)}catch(x){toast(x.message,'err')}};ac.append(sp)}
     const r=el('button','btn-sm btn-danger','Revoke');
-    r.onclick=async()=>{if(!await ask('Revoke key','Permanently delete '+l.key+'?','Revoke'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh()}catch(x){toast(x.message,'err')}};
-    a.append(r);tr.append(a);tb.append(tr);
+    r.onclick=async()=>{if(!await ask('Revoke key','Permanently delete '+l.key+'?','Revoke'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh(true)}catch(x){toast(x.message,'err')}};
+    ac.append(r);tr.append(ac);tb.append(tr);
   }
+}
+function renderAudit(list){
+  const box=$('auditList');box.textContent='';
+  if(!list.length){box.append(el('div','empty','Nothing recorded yet'));return}
+  list.forEach(e=>{const r=el('div','ev'),t=el('span','t',ago(e.ts));t.title=new Date(e.ts*1000).toLocaleString();
+    const m=el('span');m.append(el('b','',e.who),' · ',el('span','use',e.action),e.detail?' · '+e.detail:'');r.append(t,m);box.append(r)});
+}
+async function exportCsv(){
+  try{
+    const rows=[];let off=0,total=1;
+    while(off<total&&off<5000){const j=await api('/api/keys?'+new URLSearchParams({status:filter,q:kq.q,sort:kq.sort,dir:kq.dir,limit:200,offset:off}));total=j.total;rows.push(...j.rows);off+=200;if(!j.rows.length)break}
+    const esc=v=>{let x=String(v==null?'':v);if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+    const csv=['key,plan,status,user,discord_id,macho_key,expires,created'].concat(rows.map(l=>[l.key,l.plan,l.status,l.user,l.discord_id,l.machokey,l.expires,l.created].map(esc).join(','))).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='tagapaslang-keys.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    toast(rows.length+' key(s) exported');
+  }catch(e){toast(e.message,'err')}
 }
 async function loadUsers(){
   try{const list=await api('/api/users');const box=$('ulist');box.textContent='';
@@ -676,30 +729,40 @@ async function loadUsers(){
 }
 async function loadCfg(){try{const c=await api('/api/settings');$('cfgAnn').value=c.announcement||'';$('cfgMaint').checked=!!c.maintenance;$('cfgMsg').value=c.maint_msg||''}catch(e){}}
 
-/* ---------- data loop (only fetches what the current page needs) ---------- */
-let busy=false;
-async function refresh(){
-  if(!admin||busy)return;busy=true;
+/* ---------- data loop: one summary call, change-only rendering, paused while the tab is hidden ---------- */
+const sig={};
+function chg(k,v,maxAge){const j=JSON.stringify(v),n=Date.now(),o=sig[k];if(o&&o.s===j&&n-o.t<(maxAge||15000))return false;sig[k]={s:j,t:n};return true}
+function setConn(ok,time){$('dot').className=ok?'dot':'dot off';$('dot2').className=ok?'dot':'dot off';$('onl').textContent=ok?'online':'offline';if(time)$('clock').textContent=time+' PHT'}
+function renderSummary(){
+  const s=SUM;
+  if(chg('onl',s.online))renderOnline(s.online);
+  if(chg('stats',s.stats,60000))renderStats();
+  if(chg('exp',s.expiring,30000))renderExpiring();
+  if(chg('scr',s.script,15000))renderScript(s.script);
+  const n=s.stats.online;document.title=(n?'('+n+') ':'')+'Tagapaslang · '+TITLES[page][0];
+}
+let busy=false,pending=false,lastKeys=0,lastHist=0,lastMisc=0;
+async function refresh(force){
+  if(!admin||(document.hidden&&!force))return;
+  if(busy){if(force)pending=true;return}
+  busy=true;
   try{
-    const jobs=[];
-    jobs.push(fetch('/health',{cache:'no-store'}).then(r=>r.json()).then(h=>{
-      $('dot').className='dot';$('dot2').className='dot';$('onl').textContent='online';$('clock').textContent=h.time+' PHT'}).catch(()=>{
-      $('dot').className='dot off';$('dot2').className='dot off';$('onl').textContent='offline'}));
-    jobs.push(api('/api/online').then(renderOnline).catch(()=>{}));
-    if(page==='overview'||page==='keys')jobs.push(api('/api/licenses').then(l=>{all=l;renderStats();renderRows()}).catch(()=>{}));
-    if(page==='overview'||page==='live')jobs.push(api('/api/activity').then(renderActivity).catch(()=>{}));
-    if(page==='overview')jobs.push(api('/api/history').then(h=>{drawChart(h.points);$('sPeak').textContent='peak: '+(h.points.length?Math.max(...h.points.map(p=>p.n)):0)}).catch(()=>{}));
-    if(page==='live')jobs.push(api('/api/diag').then(renderDiag).catch(()=>{}));
-    if(page==='accounts'&&role==='owner')jobs.push(loadUsers());
-    if(page==='script'||page==='overview')jobs.push(loadScript());
-    if(page==='settings')jobs.push(fetch('/keys.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{$('raw').textContent=JSON.stringify(j,null,2)}).catch(()=>{}));
+    const t=Date.now(),jobs=[];
+    jobs.push(api('/api/summary').then(r=>{SUM=r;setConn(true,r.time);renderSummary()}).catch(e=>{if(e.status!==401)setConn(false)}));
+    if(page==='overview'||page==='live')jobs.push(api('/api/activity').then(a=>{if(chg('act',a))renderActivity(a)}).catch(()=>{}));
+    if(page==='overview'&&(force||t-lastHist>15000)){lastHist=t;jobs.push(api('/api/history').then(h=>{if(chg('hist',h,60000)){drawChart(h.points);$('sPeak').textContent='peak: '+(h.points.length?Math.max(...h.points.map(p=>p.n)):0)}}).catch(()=>{}))}
+    if(page==='live')jobs.push(api('/api/diag').then(d=>{if(chg('diag',d))renderDiag(d)}).catch(()=>{}));
+    if(page==='keys'&&(force||t-lastKeys>8000))jobs.push(loadKeys().catch(()=>{}));
+    if(page==='audit'&&(force||t-lastMisc>8000)){lastMisc=t;jobs.push(api('/api/audit').then(a=>{if(chg('audit',a))renderAudit(a)}).catch(()=>{}))}
+    if(page==='accounts'&&role==='owner'&&force)jobs.push(loadUsers());
+    if(page==='settings'&&(force||t-lastMisc>20000)){lastMisc=t;jobs.push(fetch('/keys.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{$('raw').textContent=JSON.stringify(j,null,2)}).catch(()=>{}))}
     await Promise.all(jobs);
-  }finally{busy=false}
+  }finally{busy=false;if(pending){pending=false;refresh(true)}}
 }
 
 /* ---------- actions ---------- */
-$('ref').onclick=()=>{refresh();toast('Refreshed')};
-$('gen').onclick=async()=>{try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});$('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh()}catch(e){toast(e.message,'err')}};
+$('ref').onclick=()=>{refresh(true);toast('Refreshed')};
+$('gen').onclick=async()=>{try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});$('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh(true)}catch(e){toast(e.message,'err')}};
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
 $('epurl').textContent=location.origin+'/keys.json';
 let LOADER='';
@@ -755,20 +818,25 @@ $('ovGo').onclick=()=>go('script');
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 function heroUpdate(){$('heroLine').textContent=$('cbOn').textContent+' online now · '+$('cbAct').textContent+' active keys · '+$('cbUn').textContent+' unclaimed · '+$('cbEx').textContent+' expired'}
 function renderExpiring(){
-  const box=$('expList');box.textContent='';const t=Date.now();
-  const rows=all.filter(l=>l.status==='Claimed'&&l.expires&&l.expires!=='LIFETIME')
-    .map(l=>({l,ms:new Date(l.expires.replace(' ','T')+':00+08:00')-t})).filter(x=>x.ms>0&&x.ms<72*3600e3).sort((a,b)=>a.ms-b.ms).slice(0,6);
+  const box=$('expList');box.textContent='';const rows=SUM.expiring;
   $('expCnt').textContent='· '+rows.length;
   if(!rows.length){box.append(el('div','empty','Nothing expires in the next 3 days'));return}
-  rows.forEach(({l})=>{const r=el('div','ulive');r.append(el('div','av',(l.user||'?').slice(0,1).toUpperCase()));
+  rows.slice(0,6).forEach(l=>{const r=el('div','ulive');r.append(el('div','av',(l.user||'?').slice(0,1).toUpperCase()));
     const m=el('div');m.style.minWidth='0';m.append(el('div','nm',l.user||'—'),el('div','meta',l.key+' · '+l.plan));
     r.append(m,el('div','rt',timeLeft(l.expires)));box.append(r)});
 }
-$('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh()}catch(e){toast(e.message,'err')}};
-$('search').oninput=()=>{limit=50;renderRows()};
-$('more').onclick=()=>{limit+=50;renderRows()};
-$('cpUn').onclick=()=>{const k=all.filter(l=>l.status==='Unclaimed').map(l=>l.key);if(!k.length){toast('No unclaimed keys','err');return}copy(k.join('\n'),k.length+' key(s) copied')};
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;limit=50;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));renderRows()};
+$('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh(true)}catch(e){toast(e.message,'err')}};
+let sTimer=0;
+$('search').oninput=()=>{clearTimeout(sTimer);sTimer=setTimeout(()=>{kq.q=$('search').value.trim();kq.off=0;loadKeys().catch(()=>{})},250)};
+$('pgSize').onchange=()=>{kq.limit=+$('pgSize').value;kq.off=0;loadKeys().catch(()=>{})};
+$('pgPrev').onclick=()=>{kq.off=Math.max(0,kq.off-kq.limit);loadKeys().catch(()=>{})};
+$('pgNext').onclick=()=>{kq.off+=kq.limit;loadKeys().catch(()=>{})};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;kq.off=0;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));loadKeys().catch(()=>{})};
+$('keysHead').onclick=e=>{const th=e.target.closest('th[data-sort]');if(!th)return;
+  if(kq.sort===th.dataset.sort)kq.dir=kq.dir==='asc'?'desc':'asc';else{kq.sort=th.dataset.sort;kq.dir=kq.sort==='created'?'desc':'asc'}
+  kq.off=0;loadKeys().catch(()=>{})};
+$('cpUn').onclick=async()=>{try{const j=await api('/api/keys?status=Unclaimed&limit=200&sort=created&dir=asc');if(!j.rows.length){toast('No unclaimed keys','err');return}copy(j.rows.map(l=>l.key).join('\n'),j.rows.length+' key(s) copied')}catch(e){toast(e.message,'err')}};
+$('csvBtn').onclick=exportCsv;
 $('val').onclick=async()=>{const k=$('vkey').value.trim();if(!k)return;
   const j=await (await fetch('/api/validate?key='+encodeURIComponent(k),{cache:'no-store'})).json();const o=$('vout');o.style.display='block';
   o.textContent=j.status==='Not found'?'✖ Not found':((j.valid?'✔ Valid':'✖ '+j.status)+'\nPlan: '+j.plan+'\nUser: '+(j.user||'—')+'\nExpires: '+(j.expires||'—'))};
@@ -776,27 +844,64 @@ $('vkey').onkeydown=e=>{if(e.key==='Enter')$('val').click()};
 $('nadd').onclick=async()=>{try{await api('/api/users/add',{name:$('nu').value,password:$('np').value});$('nu').value=$('np').value='';toast('Admin added');loadUsers()}catch(e){toast(e.message,'err')}};
 $('cfgSave').onclick=async()=>{try{await api('/api/settings',{announcement:$('cfgAnn').value,maintenance:$('cfgMaint').checked,maint_msg:$('cfgMsg').value});toast('Settings saved')}catch(e){toast(e.message,'err')}};
 
-/* ---------- 3D: parallax scene + card tilt ---------- */
+/* ---------- 3D: parallax scene + card tilt (one delegated listener, rAF-throttled) ---------- */
 (function(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
-  const root=document.documentElement;let raf=0,mx=0,my=0;
-  addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
-    if(!raf)raf=requestAnimationFrame(()=>{raf=0;root.style.setProperty('--px',mx.toFixed(3));root.style.setProperty('--py',my.toFixed(3))})});
-  document.querySelectorAll('.card').forEach(c=>{
-    const amp=c.classList.contains('stat')?10:3;
-    const g=document.createElement('div');g.className='glare';c.append(g);
-    c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  const root=document.documentElement;let raf=0,last=null,cur=null;
+  document.querySelectorAll('.card').forEach(c=>{const g=document.createElement('div');g.className='glare';c.append(g)});
+  const reset=()=>{if(cur){cur.style.transform='';cur=null}};
+  function frame(){raf=0;const e=last;
+    root.style.setProperty('--px',(e.clientX/innerWidth-.5).toFixed(3));root.style.setProperty('--py',(e.clientY/innerHeight-.5).toFixed(3));
+    const c=e.target.closest?e.target.closest('.card'):null;
+    if(cur&&cur!==c)reset();
+    if(c){cur=c;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,amp=c.classList.contains('stat')?10:3;
       c.style.transform='perspective(1000px) rotateX('+((.5-y)*amp)+'deg) rotateY('+((x-.5)*amp)+'deg) translateZ(0)';
-      c.style.setProperty('--mx',(x*100)+'%');c.style.setProperty('--my',(y*100)+'%')});
-    c.addEventListener('mouseleave',()=>{c.style.transform=''});
-  });
+      c.style.setProperty('--mx',(x*100)+'%');c.style.setProperty('--my',(y*100)+'%')}
+  }
+  addEventListener('pointermove',e=>{last=e;if(!raf)raf=requestAnimationFrame(frame)},{passive:true});
+  document.addEventListener('pointerleave',reset);addEventListener('blur',reset);
+})();
+
+/* ---------- command palette (Ctrl/⌘ + K) ---------- */
+(function(){
+  const bg=$('pal'),inp=$('palIn'),list=$('palList');let items=[],sel=0;
+  const cmds=()=>[
+    ...Object.keys(TITLES).filter(p=>p!=='accounts'||role==='owner').map(p=>({t:'Go to '+TITLES[p][0],h:TITLES[p][1],run:()=>go(p)})),
+    ...[['1','1 day'],['7','7 days'],['30','30 days'],['lifetime','Lifetime']].map(([p,l])=>({t:'Generate 1 key · '+l,h:'copies it to the clipboard',
+      run:async()=>{const j=await api('/api/generate',{plan:p,count:1});await copy(j.keys[0],'Key '+j.keys[0]+' copied');refresh(true)}})),
+    {t:'Copy loader',h:'script',run:()=>LOADER?copy(LOADER,'Loader copied'):toast('Loader not loaded yet','err')},
+    {t:'Export keys as CSV',h:'uses the current Keys filter',run:exportCsv},
+    {t:'Refresh data',h:'',run:()=>refresh(true)},
+    {t:'Log out',h:'',run:()=>$('logout').click()}];
+  function mark(){[...list.children].forEach((b,i)=>b.classList.toggle('on',i===sel));const c=list.children[sel];if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})}
+  function draw(){
+    const q=inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    items=cmds().filter(c=>q.every(w=>(c.t+' '+(c.h||'')).toLowerCase().includes(w)));
+    sel=Math.min(sel,Math.max(0,items.length-1));list.textContent='';
+    if(!items.length){list.append(el('div','empty','No matching command'));return}
+    items.forEach((c,i)=>{const b=el('button','palit'+(i===sel?' on':''));b.append(el('span','',c.t));if(c.h)b.append(el('small','',c.h));
+      b.onmouseenter=()=>{sel=i;mark()};b.onclick=()=>run(c);list.append(b)});
+  }
+  const open=()=>{if(!admin)return;bg.classList.add('on');inp.value='';sel=0;draw();setTimeout(()=>inp.focus(),0)};
+  const close=()=>bg.classList.remove('on');
+  async function run(c){close();try{await c.run()}catch(e){toast(e.message,'err')}}
+  inp.oninput=()=>{sel=0;draw()};
+  inp.onkeydown=e=>{
+    if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);mark();e.preventDefault()}
+    else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);mark();e.preventDefault()}
+    else if(e.key==='Enter'&&items[sel])run(items[sel]);
+    else if(e.key==='Escape')close()};
+  bg.onclick=e=>{if(e.target===bg)close()};
+  addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();bg.classList.contains('on')?close():open()}});
+  $('palBtn').onclick=open;
 })();
 
 /* ---------- boot ---------- */
 (async()=>{
   try{const m=await api('/api/me');m.user?setAdmin(m.user,m.role):showLogin()}catch(e){showLogin()}
-  setInterval(refresh,3000);                        // live: re-poll every 3s
-  setInterval(()=>{if(admin&&page==='keys')renderRows()},30000);
+  let tick=0;
+  setInterval(()=>{tick++;if(tick%((page==='overview'||page==='live')?3:6)===0)refresh()},1000);   // fast on live pages, slower elsewhere
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true)});            // nothing is polled while hidden
   addEventListener('hashchange',()=>{if(admin)go(location.hash.slice(1))});
 })();
 </script>

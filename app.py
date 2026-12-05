@@ -100,6 +100,10 @@ class Store:
         self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later.",
                          "lua_enabled": True, "lua_note": "", "lua_plain": True}
         self.lua_log = deque(maxlen=40)    # recent /redeemlua deliveries (memory only; per-license counters persist)
+        self.audit = deque(maxlen=300)     # who did what (persisted in db.json)
+        self.actor = "system"              # set by the caller (under store.lock) right before a mutation
+        self._idx = None                   # machokey -> record, rebuilt lazily after any change
+        self._kj = None                    # cached /keys.json body
         self.activity = deque(maxlen=400)  # recent feature events (memory only)
         self.featcount = {}
         self.hist = deque(maxlen=480)      # (ts, online) every 30s
@@ -128,6 +132,7 @@ class Store:
             self.users = d.get("users", {})
             self.settings.update(d.get("settings", {}))
             self.script_meta = d.get("script_meta", {})
+            self.audit.extend(d.get("audit", []))
             return True
         except Exception:
             return False
@@ -210,6 +215,7 @@ class Store:
                 self.users = d.get("users", {})
                 self.settings.update(d.get("settings", {}))
                 self.script_meta = d.get("script_meta", {})
+                self.audit.extend(d.get("audit", []))
                 self._save_local()
                 self.can_push = True
                 print("[store] restored database from GitHub backup")
@@ -226,7 +232,8 @@ class Store:
 
     def dump(self):
         return json.dumps({"licenses": self.licenses, "imports": self.imports, "users": self.users,
-                           "settings": self.settings, "script_meta": self.script_meta}, indent=2)
+                           "settings": self.settings, "script_meta": self.script_meta,
+                           "audit": list(self.audit)}, indent=2)
 
     # -- accounts
     @staticmethod
@@ -295,8 +302,13 @@ class Store:
                 await asyncio.sleep(15)
 
     def changed(self):
+        self._idx = None
+        self._kj = None
         self._save_local()
         self.dirty.set()
+
+    def _aud(self, action, detail=""):
+        self.audit.append({"ts": int(time.time()), "who": str(self.actor)[:32], "action": action, "detail": str(detail)[:160]})
 
     # -- logic
     def status(self, lic):
@@ -309,6 +321,11 @@ class Store:
         return "Claimed"
 
     def keys_json(self):
+        if self._kj is None:
+            self._kj = self._build_keys_json()
+        return self._kj
+
+    def _build_keys_json(self):
         out = [dict(x) for x in self.imports]
         for l in self.licenses:
             if l["status"] == "claimed" and not l.get("suspended"):
@@ -319,16 +336,30 @@ class Store:
                 out.append(e)
         return json.dumps(out, indent=2)
 
+    def _index(self):
+        """machokey -> ("imp", entry) | ("lic", license). Imports win; among licenses an active one beats an old expired one."""
+        if self._idx is None:
+            idx = {}
+            for l in self.licenses:
+                if l["status"] != "claimed":
+                    continue
+                cur = idx.get(l["machokey"])
+                if cur is None or (self.status(cur[1]) != "Claimed" and self.status(l) == "Claimed"):
+                    idx[l["machokey"]] = ("lic", l)
+            for x in self.imports:
+                idx[str(x.get("key"))] = ("imp", x)
+            self._idx = idx
+        return self._idx
+
     def holder(self, machokey):
         """Return (user, plan, expires, active) for a macho key, or None if it has no access."""
-        for x in self.imports:
-            if str(x.get("key")) == machokey:
-                exp = str(x.get("expires", "LIFETIME")).upper()
-                return x.get("user", "?"), "Admin", exp, True
-        for l in self.licenses:
-            if l["status"] == "claimed" and l["machokey"] == machokey:
-                return l["user"], l["plan"], l["expires"], self.status(l) == "Claimed"
-        return None
+        hit = self._index().get(machokey)
+        if hit is None:
+            return None
+        kind, x = hit
+        if kind == "imp":
+            return x.get("user", "?"), "Admin", str(x.get("expires", "LIFETIME")).upper(), True
+        return x["user"], x["plan"], x["expires"], self.status(x) == "Claimed"
 
     def ping(self, machokey, ingame):
         h = self.holder(machokey)
@@ -420,6 +451,7 @@ class Store:
                    "machokey": "", "user": "", "discord_id": "", "expires": "", "created": fmt_exp(now())}
             self.licenses.append(lic)
             made.append(k)
+        self._aud("generate", f"{count}x {plan_label(days)}")
         self.changed()
         return made
 
@@ -439,6 +471,8 @@ class Store:
             return None, "That macho key already has access."
         lic.update(status="claimed", machokey=machokey, user=user, discord_id=str(discord_id))
         lic["expires"] = "LIFETIME" if not lic["days"] else fmt_exp(now() + timedelta(days=lic["days"]))
+        self.actor = user or "member"
+        self._aud("redeem", f"{lic['key']} · {lic['plan']}")
         self.changed()
         return lic, None
 
@@ -461,6 +495,7 @@ class Store:
                "status": "claimed", "machokey": machokey, "user": user, "discord_id": "", "expires": exp,
                "created": fmt_exp(now()), "admin": bool(admin), "manual": True}
         self.licenses.append(lic)
+        self._aud("add user", f"{user} · {lic['plan']}")
         self.changed()
         return lic, None
 
@@ -478,6 +513,7 @@ class Store:
                 return None, "That key is lifetime already."
             base = max(now(), parse_exp(lic["expires"]))
             lic["expires"] = fmt_exp(base + timedelta(days=days))
+        self._aud("extend", f"{lic['key']} +{days}d")
         self.changed()
         return lic, None
 
@@ -488,6 +524,7 @@ class Store:
         if lic["status"] != "claimed":
             return None, "Only redeemed keys can be suspended."
         lic["suspended"] = bool(flag)
+        self._aud("suspend" if flag else "resume", lic["key"])
         self.changed()
         return lic, None
 
@@ -534,8 +571,21 @@ class Store:
             return None, "That macho key already has access."
         lic["machokey"] = newkey
         lic["last_reset"] = int(time.time())
+        self.actor = lic["user"] or "member"
+        self._aud("macho reset", lic["key"])
         self.changed()
         return lic, None
+
+    def expiring(self, hours):
+        t, out = now(), []
+        for l in self.licenses:
+            if self.status(l) == "Claimed" and l["expires"] and l["expires"] != "LIFETIME":
+                left = (parse_exp(l["expires"]) - t).total_seconds()
+                if 0 < left < hours * 3600:
+                    out.append((left, l))
+        out.sort(key=lambda x: x[0])
+        return [{"user": l["user"], "key": l["key"], "plan": l["plan"], "expires": l["expires"], "left": int(left)}
+                for left, l in out[:12]]
 
     def stats(self):
         c = {"Claimed": 0, "Unclaimed": 0, "Expired": 0, "Suspended": 0}
@@ -548,6 +598,7 @@ class Store:
         if not lic:
             return False
         self.licenses.remove(lic)
+        self._aud("revoke", lic["key"])
         self.changed()
         return True
 
@@ -587,6 +638,7 @@ def need_admin(req):
     u = session_user(req)
     if not u:
         raise web.HTTPUnauthorized(text=json.dumps({"error": "login required"}), content_type="application/json")
+    req["actor"] = u
     return u
 
 
@@ -596,8 +648,44 @@ raw_hits = {}  # macho key -> recent /raw fetch timestamps
 
 
 # --------------------------------------------------------------------------- http
+_INDEX = {"mtime": 0, "body": b"", "etag": ""}
+CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
 async def index(req):
-    return web.FileResponse(BASE / "static" / "index.html", headers={"Cache-Control": "no-store"})
+    f = BASE / "static" / "index.html"
+    m = f.stat().st_mtime_ns
+    if _INDEX["mtime"] != m:
+        b = f.read_bytes()
+        _INDEX.update(mtime=m, body=b, etag='"' + hashlib.sha1(b).hexdigest()[:16] + '"')
+    h = {"Cache-Control": "no-cache", "ETag": _INDEX["etag"], "Content-Security-Policy": CSP}
+    if req.headers.get("If-None-Match") == _INDEX["etag"]:
+        return web.Response(status=304, headers=h)
+    return web.Response(body=_INDEX["body"], content_type="text/html", charset="utf-8", headers=h)
+
+
+async def logo_sm(req):
+    return web.FileResponse(BASE / "static" / "logo-sm.png", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@web.middleware
+async def harden(req, handler):
+    """Security headers on everything + gzip for any response over 1 KB."""
+    def sec(r):
+        r.headers.setdefault("X-Content-Type-Options", "nosniff")
+        r.headers.setdefault("X-Frame-Options", "DENY")
+        r.headers.setdefault("Referrer-Policy", "no-referrer")
+    try:
+        resp = await handler(req)
+    except web.HTTPException as ex:
+        sec(ex)
+        raise
+    sec(resp)
+    if (isinstance(resp, web.Response) and resp.body is not None and len(resp.body) > 1024
+            and "gzip" in req.headers.get("Accept-Encoding", "") and not resp.headers.get("Content-Encoding")):
+        resp.enable_compression()
+    return resp
 
 
 async def logo(req):
@@ -741,13 +829,49 @@ def loader_line(req):
     return LOADER_LUA.replace("@URL@", public_origin(req))
 
 
+def script_info(req):
+    return {**store.script_meta, "has_script": bool(store.script),
+            "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET),
+            "lua_plain": bool(store.settings.get("lua_plain", True)), "loader": loader_line(req),
+            "lua_note": store.settings.get("lua_note", ""),
+            "claims": store.lua_claims_total(), "loads": len(store.loads),
+            "recent": list(store.lua_log)[::-1][:12]}
+
+
 async def script_get(req):
     need_admin(req)
-    return web.json_response({**store.script_meta, "has_script": bool(store.script),
-                              "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET), "lua_plain": bool(store.settings.get("lua_plain", True)), "loader": loader_line(req),
-                              "lua_note": store.settings.get("lua_note", ""),
-                              "claims": store.lua_claims_total(), "loads": len(store.loads),
-                              "recent": list(store.lua_log)[::-1][:12]}, headers=NOCACHE)
+    return web.json_response(script_info(req), headers=NOCACHE)
+
+
+async def summary(req):
+    """Everything the dashboard header/overview needs in ONE request (replaces 4 separate polls)."""
+    need_admin(req)
+    return web.json_response({"time": fmt_exp(now()), "stats": store.stats(), "online": store.online_list(),
+                              "expiring": store.expiring(72), "script": script_info(req)}, headers=NOCACHE)
+
+
+async def keys_page(req):
+    """Server-side filter / search / sort / paging so the browser never downloads every key."""
+    need_admin(req)
+    q = req.query
+    st, needle = q.get("status", ""), q.get("q", "").strip().lower()[:80]
+    try:
+        limit, off = max(1, min(int(q.get("limit", 50)), 200)), max(0, int(q.get("offset", 0)))
+    except ValueError:
+        limit, off = 50, 0
+    rows = [l for l in store.licenses
+            if (not st or st == "All" or store.status(l) == st)
+            and (not needle or needle in " ".join((l["key"], l["user"], l["machokey"], l["plan"], str(l.get("discord_id", "")))).lower())]
+    sorts = {"created": lambda l: l.get("created", ""), "user": lambda l: (l["user"] or "~").lower(),
+             "plan": lambda l: (l.get("days", 0) or 10 ** 9), "status": lambda l: store.status(l),
+             "expires": lambda l: "~" if l.get("expires") == "LIFETIME" else (l.get("expires") or "")}
+    rows.sort(key=sorts.get(q.get("sort", "created"), sorts["created"]), reverse=q.get("dir", "desc") != "asc")
+    return web.json_response({"total": len(rows), "rows": [lic_view(l) for l in rows[off:off + limit]]}, headers=NOCACHE)
+
+
+async def audit_get(req):
+    need_admin(req)
+    return web.json_response(list(store.audit)[::-1][:200], headers=NOCACHE)
 
 
 async def script_put(req):
@@ -756,6 +880,8 @@ async def script_put(req):
     if len(code.strip()) < 50:
         return web.json_response({"error": "script looks empty"}, status=400)
     async with store.lock:
+        store.actor = req["actor"]
+        store._aud("script", f"published {len(code.encode()) // 1024} KB")
         store.set_script(code)
     return web.json_response({**store.script_meta, "has_script": True}, headers=NOCACHE)
 
@@ -789,6 +915,7 @@ async def bot_api(req):
     d = await req.json()
     S = lambda k, n=64: str(d.get(k, ""))[:n]
     async with store.lock:
+        store.actor = "discord bot"
         if act == "redeem":
             lic, err = store.redeem(S("license"), S("machokey"), S("user", 32) or "?", S("discord_id"))
         elif act == "genkey":
@@ -866,6 +993,8 @@ async def settings_set(req):
     need_admin(req)
     d = await req.json()
     async with store.lock:
+        store.actor = req["actor"]
+        store._aud("settings", ", ".join(sorted(k for k in d if k in ("announcement", "maintenance", "maint_msg", "lua_enabled", "lua_plain", "lua_note"))))
         if "announcement" in d:
             store.settings["announcement"] = str(d["announcement"])[:300]
         if "maintenance" in d:
@@ -886,6 +1015,7 @@ async def suspend_ep(req):
     need_admin(req)
     d = await req.json()
     async with store.lock:
+        store.actor = req["actor"]
         lic, err = store.suspend(str(d.get("key", "")), d.get("flag", True))
     return web.json_response({"error": err} if err else {"ok": True})
 
@@ -943,6 +1073,8 @@ async def users_add(req):
         return web.json_response({"error": "username taken"}, status=400)
     async with store.lock:
         store.set_user(name, pw, "admin")
+        store.actor = req["actor"]
+        store._aud("admin added", name)
         store.changed()
     return web.json_response({"ok": True})
 
@@ -955,6 +1087,8 @@ async def users_del(req):
         return web.json_response({"error": "cannot remove that user"}, status=400)
     async with store.lock:
         del store.users[n]
+        store.actor = req["actor"]
+        store._aud("admin removed", n)
         store.changed()
     return web.json_response({"ok": True})
 
@@ -976,6 +1110,7 @@ async def generate(req):
         return web.json_response({"error": "bad plan"}, status=400)
     count = max(1, min(int(d.get("count", 1)), 50))
     async with store.lock:
+        store.actor = req["actor"]
         made = store.generate(PLANS[plan], count)
     return web.json_response({"keys": made}, headers=NOCACHE)
 
@@ -990,6 +1125,7 @@ async def add_user(req):
     if not 0 <= months <= 120:
         return web.json_response({"error": "months must be 0-120 (0 = lifetime)"}, status=400)
     async with store.lock:
+        store.actor = req["actor"]
         lic, err = store.add_user(str(d.get("user", "")), str(d.get("machokey", "")), months, d.get("admin", True))
     if err:
         return web.json_response({"error": err}, status=400)
@@ -1000,6 +1136,7 @@ async def revoke(req):
     need_admin(req)
     d = await req.json()
     async with store.lock:
+        store.actor = req["actor"]
         ok = store.revoke(d.get("key", ""))
     return web.json_response({"ok": ok}, headers=NOCACHE)
 
@@ -1165,9 +1302,9 @@ async def on_cleanup(app):
 
 
 def make_app():
-    app = web.Application(client_max_size=12 * 1024 * 1024)
+    app = web.Application(client_max_size=12 * 1024 * 1024, middlewares=[harden])
     app.add_routes([
-        web.get("/", index), web.get("/keys.json", keys_json), web.get("/banner.png", banner), web.get("/logo.png", logo), web.get("/health", health),
+        web.get("/", index), web.get("/keys.json", keys_json), web.get("/banner.png", banner), web.get("/logo.png", logo), web.get("/logo-sm.png", logo_sm), web.get("/api/summary", summary), web.get("/api/keys", keys_page), web.get("/api/audit", audit_get), web.get("/health", health),
         web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/history", history), web.get("/raw/tagapaslang.lua", raw_script),
         web.get("/api/script", script_get), web.post("/api/script", script_put), web.get("/api/diag", diag), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
         web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
