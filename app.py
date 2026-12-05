@@ -94,6 +94,7 @@ class Store:
         self.featcount = {}
         self.hist = deque(maxlen=480)      # (ts, online) every 30s
         self.pings_ok = 0
+        self.hits = {"config": 0, "config_ts": 0, "ping_any": 0, "event_any": 0}
         self.last_ping = 0
         self.rejected = deque(maxlen=15)   # recent pings from keys that have no access
         self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
@@ -297,7 +298,10 @@ class Store:
         return n
 
     def diag(self):
+        h = self.hits
         return {"pings_ok": self.pings_ok, "last_ping_ago": int(time.time() - self.last_ping) if self.last_ping else None,
+                "config_hits": h["config"], "config_ago": int(time.time() - h["config_ts"]) if h["config_ts"] else None,
+                "ping_any": h["ping_any"], "event_any": h["event_any"],
                 "rejected": list(self.rejected)[::-1]}
 
     def activity_view(self, limit=60):
@@ -525,12 +529,14 @@ async def validate(req):
 
 
 async def ping(req):
+    store.hits["ping_any"] += 1
     key = req.query.get("key", "").strip()[:64]
     name = "".join(c for c in req.query.get("n", "") if c.isprintable())
     return web.json_response({"ok": bool(key) and store.ping(key, name)}, headers=NOCACHE)
 
 
 async def event(req):
+    store.hits["event_any"] += 1
     key = req.query.get("key", "").strip()[:64]
     n = store.record_events(key, req.query.get("e", "")[:1500]) if key else 0
     return web.json_response({"ok": n > 0}, headers=NOCACHE)
@@ -618,6 +624,8 @@ async def bot_api(req):
 
 
 async def config(req):
+    store.hits["config"] += 1
+    store.hits["config_ts"] = time.time()
     st = store.settings
     return web.json_response({"announcement": st["announcement"], "maintenance": st["maintenance"],
                               "maint_msg": st["maint_msg"]}, headers=NOCACHE)
