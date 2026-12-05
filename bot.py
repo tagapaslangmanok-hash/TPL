@@ -445,24 +445,17 @@ async def panel(i: discord.Interaction):
     e = discord.Embed(
         title="TAGAPASLANG MENU",
         description=(
-            "### ⚡ ADVANCE LUA MENU
-"
-            "Redeem your license, check your plan and see live server status — all from this panel.
-
-"
-            "**🚀 Get started**
-"
-            "> **1.** Get a license key
-"
-            "> **2.** Press **Redeem Key** and enter your key + your Macho key
-"
-            "> **3.** Load the menu — you're in, instantly.
-"),
+            "### ⚡ ADVANCE LUA MENU\n"
+            "Redeem your license, check your plan and see live server status — all from this panel.\n\n"
+            "**🚀 Get started**\n"
+            "> **1.** Get a license key\n"
+            "> **2.** Press **Redeem Key** and enter your key + your Macho key\n"
+            "> **3.** Load the menu — you're in, instantly."),
         color=PURPLE)
     e.add_field(name="🔑  Redeem Key", value="Activate your license in seconds.", inline=True)
     e.add_field(name="📋  My Key", value="Plan, status and time left.", inline=True)
     e.add_field(name="📡  Status", value="Server status and announcements.", inline=True)
-    e.add_field(name="​", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)
+    e.add_field(name="\u200b", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)
     e.set_image(url=f"{WEB}/banner.png")
     if client.user:
         e.set_thumbnail(url=client.user.display_avatar.url)
