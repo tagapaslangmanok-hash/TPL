@@ -166,15 +166,14 @@ async def send_lua(i):
     if "error" in r:
         return await i.followup.send(embed=err(r["error"] + "\nNo key yet? Redeem one with **/redeem** first."), ephemeral=True)
     l, loader = r["license"], r["loader"]
-    e = emb("📜 Your Lua is ready", None, GREEN, [
+    e = emb("📜 Your Lua is ready", f"**1 · Copy the loader**\n```lua\n{loader}\n```", GREEN, [
         ("🔑 Your redeemed key", f"`{l['key']}`", False),
-        ("1 · Copy the loader", f"```lua\n{loader}\n```", False),
-        ("2 · Run it", "Paste it in your Macho executor (or run the attached file). It reads your Macho key by itself — nothing to edit.", False),
+        ("2 · Run it", "Paste it in your Macho executor (or run the attached file). The script arrives encrypted and is unlocked with your own Macho key — nothing to edit.", False),
         ("Plan", l["plan"], True), ("Expires", exp_text(l), True),
         ("Script", f"v{r['sha']} · {r['size'] / 1024:.0f} KB" if r.get("sha") else "—", True)])
     if r.get("note"):
         e.add_field(name="📢 Note", value=r["note"][:1000], inline=False)
-    body = "-- Tagapaslang Menu loader\n-- Run in your Macho executor. Your key is read automatically.\n" + loader + "\n"
+    body = "-- Tagapaslang Menu loader (encrypted delivery)\n-- Run in your Macho executor. Your key is read automatically.\n" + loader
     f = discord.File(io.BytesIO(body.encode("utf-8")), filename="tagapaslang_loader.lua")
     await i.followup.send(embed=e, file=f, ephemeral=True)
     await log(emb("📜 Lua claimed", f"{i.user.mention} · `{l['key']}` · {l['plan']}", PURPLE))

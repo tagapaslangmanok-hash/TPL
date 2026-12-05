@@ -154,7 +154,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .b-Expired{color:var(--bad);border-color:#5a2230;background:rgba(255,93,108,.07)}
 .b-Suspended{color:var(--info);border-color:#244a6a;background:rgba(108,184,255,.07)}
 .left{color:var(--dim);font-size:11px;display:block}
-.box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;min-height:42px}
+.box{max-height:260px;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;min-height:42px}
 .box.click{cursor:pointer}.box.click:hover{border-color:var(--a2)}
 .u{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin-bottom:8px}
 .u .role{font-size:10px;color:#c3a6ff;text-transform:uppercase;letter-spacing:.08em;margin-left:8px}
@@ -189,7 +189,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .dc{border-left:4px solid var(--a2);border-radius:6px;background:#2b2d31;padding:12px 14px;font-size:12.5px;color:#dbdee1}
 .dc b{color:#fff}
 .dc .sub{color:#b5bac1;margin-top:3px}
-.dc code{display:block;margin-top:8px;padding:9px 10px;border-radius:4px;background:#1e1f22;font-family:Consolas,monospace;font-size:11.5px;word-break:break-all;color:#c9d1d9}
+.dc code{display:block;white-space:pre-wrap;max-height:170px;overflow:auto;margin-top:8px;padding:9px 10px;border-radius:4px;background:#1e1f22;font-family:Consolas,monospace;font-size:11.5px;word-break:break-all;color:#c9d1d9}
 .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;place-items:center;z-index:50;backdrop-filter:blur(4px)}
 .modalbg.on{display:grid}
 .modal{width:min(410px,92vw);padding:22px;border-radius:20px;background:linear-gradient(180deg,#11111a,#0a0a0f);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:in .15s ease}
@@ -352,6 +352,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
           <h2>/redeemlua · Discord</h2>
           <div class="stack">
             <label class="swrow"><span class="sw"><input type="checkbox" id="luaOn"><i></i></span><span>Members can claim the Lua with <b class="mono">/redeemlua</b></span></label>
+            <label class="swrow"><span class="sw"><input type="checkbox" id="luaPlain"><i></i></span><span>Still serve the old plain loader <span class="sub">(turn off so everyone must use the encrypted one)</span></span></label>
             <div><label class="lb">Note shown under the loader (optional)</label><textarea id="luaNote" maxlength="400" placeholder="e.g. Open a ticket if it won't inject."></textarea></div>
             <div class="row"><button class="btn-pri" id="luaSave">Save</button><span class="sub">Needs an active license on their Discord account.</span></div>
             <div><label class="lb">What members see</label><div class="dc" id="dcPrev"></div></div>
@@ -623,8 +624,8 @@ $('ref').onclick=()=>{refresh();toast('Refreshed')};
 $('gen').onclick=async()=>{try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});$('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh()}catch(e){toast(e.message,'err')}};
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
 $('epurl').textContent=location.origin+'/keys.json';
-const LOADER='MachoIsolatedInject(MachoWebRequest("'+location.origin+'/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))';
-$('loader').textContent=LOADER;$('loader').onclick=()=>copy(LOADER,'Loader copied');$('ldCopy').onclick=()=>copy(LOADER,'Loader copied');
+let LOADER='';
+$('loader').textContent='loading…';$('loader').onclick=()=>copy(LOADER,'Loader copied');$('ldCopy').onclick=()=>copy(LOADER,'Loader copied');
 $('ldDl').onclick=()=>{const b=new Blob(['-- Tagapaslang Menu loader\n'+LOADER+'\n'],{type:'text/plain'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download='tagapaslang_loader.lua';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
@@ -638,6 +639,7 @@ function drawPrev(){
   if(!$('luaOn').checked){const d=el('div','','Disabled: members see “Lua delivery is turned off right now.”');d.style.cssText='margin-top:8px;color:#ff7b86';p.append(d)}
 }
 function renderScript(m){
+  if(m.loader&&m.loader!==LOADER){LOADER=m.loader;$('loader').textContent=LOADER}
   const has=!!m.has_script,st=has?'state on':'state off';
   $('scState').className=st;$('scState').textContent=has?(m.encrypted?'Published · encrypted':'Published · NOT encrypted'):'Not uploaded';
   $('ovState').className=st;$('ovState').textContent=has?'Published':'Not uploaded';
@@ -646,7 +648,7 @@ function renderScript(m){
   $('scUpd').textContent=has?m.updated+' PHT':'—';
   $('scClaims').textContent=m.claims;$('scLoads').textContent=m.loads;
   $('ovSub').textContent=has?(m.claims+' /redeemlua claim'+(m.claims===1?'':'s')+' · '+m.loads+' injection'+(m.loads===1?'':'s')+' · '+(m.lua_enabled?'/redeemlua on':'/redeemlua off')):'Upload the Lua so members can get it';
-  if(!luaDirty){$('luaOn').checked=!!m.lua_enabled;$('luaNote').value=m.lua_note||'';drawPrev()}
+  if(!luaDirty){$('luaOn').checked=!!m.lua_enabled;$('luaPlain').checked=!!m.lua_plain;$('luaNote').value=m.lua_note||'';drawPrev()}
   const f=$('luaFeed');f.textContent='';
   if(!m.recent.length)f.append(el('div','empty','No one has claimed the Lua yet'));
   m.recent.forEach(c=>{const r=el('div','ev');r.append(el('span','t',ago(c.ts)));const x=el('span');x.append(el('b','',c.user),' claimed the Lua · '+c.plan);r.append(x);f.append(r)});
@@ -669,8 +671,8 @@ $('scUp').onclick=async()=>{
     toast('Script published ✓');scFile=null;$('scFile').value='';$('dropT').textContent='Drop your .lua here';$('dropS').textContent='or click to choose · owner only';$('scMsg').textContent='';loadScript()}
   catch(e){$('scMsg').textContent='';toast(e.message,'err');$('scUp').disabled=false}
 };
-$('luaOn').onchange=$('luaNote').oninput=()=>{luaDirty=true;drawPrev()};
-$('luaSave').onclick=async()=>{try{await api('/api/settings',{lua_enabled:$('luaOn').checked,lua_note:$('luaNote').value});luaDirty=false;toast('/redeemlua saved');loadScript()}catch(e){toast(e.message,'err')}};
+$('luaOn').onchange=$('luaPlain').onchange=$('luaNote').oninput=()=>{luaDirty=true;drawPrev()};
+$('luaSave').onclick=async()=>{try{await api('/api/settings',{lua_enabled:$('luaOn').checked,lua_plain:$('luaPlain').checked,lua_note:$('luaNote').value});luaDirty=false;toast('/redeemlua saved');loadScript()}catch(e){toast(e.message,'err')}};
 $('ovGo').onclick=()=>go('script');
 $('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh()}catch(e){toast(e.message,'err')}};
 $('search').oninput=()=>{limit=50;renderRows()};
