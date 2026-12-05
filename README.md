@@ -5,7 +5,7 @@ Discord bot + live license API + admin panel (single Python service).
 | var | meaning |
 |---|---|
 | DISCORD_TOKEN | bot token (Discord Developer Portal) |
-| ADMIN_PASSWORD | panel password (user = ADMIN_USER, default `Defi`) |
+| ADMIN_PASSWORD | panel password (user = ADMIN_USER, default `Manok`) |
 | GH_TOKEN | GitHub PAT (repo scope) - mirrors keys.json to `my-menu` + backs up DB |
 | GH_DATA_REPO | private repo for DB backup (`tagapaslangmanok-hash/amn-license-data`) |
 | GUILD_ID | optional, your server id -> slash commands appear instantly |
