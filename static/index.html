@@ -151,6 +151,20 @@ pre{margin:12px 0 0;background:#07070a;border:1px solid var(--line);border-radiu
       </div>
 
       <div class="card">
+        <h2>Add user (manual access)</h2>
+        <div class="row">
+          <input class="grow" id="auName" placeholder="Name">
+          <input class="grow" id="auKey" placeholder="Macho key">
+        </div>
+        <div class="row" style="margin-top:10px">
+          <input id="auMonths" type="number" min="0" max="120" value="1" style="width:110px" title="0 = lifetime">
+          <span class="sub">months <span style="color:var(--dim)">(0 = lifetime)</span></span>
+          <select id="auAdmin"><option value="1" selected>admin: true</option><option value="0">admin: false</option></select>
+          <button class="btn-pri" id="auGo" style="margin-left:auto">＋ Add user</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>License keys <span class="cnt" id="shown"></span></h2>
         <div class="row">
           <input class="grow" id="search" placeholder="Search key, user, macho key…">
@@ -315,6 +329,12 @@ $('gen').onclick=async()=>{
   try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});
     $('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh()}
   catch(e){toast(e.message,'err')}
+};
+$('auGo').onclick=async()=>{
+  try{
+    const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});
+    toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh();
+  }catch(e){toast(e.message,'err')}
 };
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
 $('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
