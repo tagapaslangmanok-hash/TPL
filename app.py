@@ -33,7 +33,7 @@ from discord import app_commands
 BASE = Path(__file__).parent
 PHT = timezone(timedelta(hours=8))
 
-DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "")
+DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "").strip().strip('"').strip("'")
 GUILD_ID = os.environ.get("GUILD_ID", "")
 ADMIN_IDS = {x.strip() for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip()}
 ADMIN_USER = os.environ.get("ADMIN_USER", "Manok")
@@ -343,7 +343,8 @@ async def keys_json(req):
 
 
 async def health(req):
-    return web.json_response({"ok": True, "time": fmt_exp(now())}, headers=NOCACHE)
+    return web.json_response({"ok": True, "time": fmt_exp(now()), "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7],
+                              "bot": "online" if client.is_ready() else "offline"}, headers=NOCACHE)
 
 
 async def validate(req):
@@ -577,6 +578,7 @@ async def on_startup(app):
         store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
         store._save_local()
     app["tasks"] = [asyncio.create_task(store.pusher()), asyncio.create_task(keepalive(app["http"]))]
+    print(f"[bot] DISCORD_TOKEN present: {bool(DISCORD_TOKEN)} (length {len(DISCORD_TOKEN)}, expected ~70)")
     if DISCORD_TOKEN:
         app["tasks"].append(asyncio.create_task(run_bot()))
     else:
