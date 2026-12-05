@@ -98,7 +98,7 @@ class Store:
         self.imports = []
         self.users = {}
         self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later.",
-                         "lua_enabled": True, "lua_note": ""}
+                         "lua_enabled": True, "lua_note": "", "lua_plain": True}
         self.lua_log = deque(maxlen=40)    # recent /redeemlua deliveries (memory only; per-license counters persist)
         self.activity = deque(maxlen=400)  # recent feature events (memory only)
         self.featcount = {}
@@ -650,6 +650,57 @@ def lua_msg(text):
                         headers={"Cache-Control": "no-store"})
 
 
+def rc4_hex(key, data):
+    """RC4 keystream XOR, hex-encoded. Mirrors the Lua loader below byte for byte."""
+    S = list(range(256))
+    j, kl = 0, len(key)
+    for i in range(256):
+        j = (j + S[i] + key[i % kl]) & 255
+        S[i], S[j] = S[j], S[i]
+    i = j = 0
+    out = bytearray(len(data))
+    for n, b in enumerate(data):
+        i = (i + 1) & 255
+        j = (j + S[i]) & 255
+        S[i], S[j] = S[j], S[i]
+        out[n] = b ^ S[(S[i] + S[j]) & 255]
+    return out.hex()
+
+
+ENC_MAGIC = "TGPENC1:"
+PLAIN_MARK = "-- TGP\n"  # first bytes of the plaintext; the loader refuses to inject if decrypt does not produce it
+
+
+def seal_for(key, code):
+    nonce = secrets.token_hex(8)
+    return ENC_MAGIC + nonce + ":" + rc4_hex((key + ":" + nonce).encode(), (PLAIN_MARK + code).encode("utf-8"))
+
+
+LOADER_LUA = """local K=MachoAuthenticationKey()
+local R=MachoWebRequest("@URL@/raw/tagapaslang.lua?v=2&key="..K)
+if type(R)~="string" or R=="" then print("[Tagapaslang] no response from server") return end
+if R:sub(1,8)~="TGPENC1:" then MachoIsolatedInject(R) return end
+local d,n=R:sub(26),R:sub(9,24)
+local N={}
+for a=0,15 do N[a]={} for b=0,15 do local r,m,x,y=0,1,a,b for _=1,4 do if x%2~=y%2 then r=r+m end x=(x-x%2)/2 y=(y-y%2)/2 m=m*2 end N[a][b]=r end end
+local function X(a,b) local p,q=a%16,b%16 return N[p][q]+N[(a-p)/16][(b-q)/16]*16 end
+local S,kb,j={},{(K..":"..n):byte(1,-1)},0
+for i=0,255 do S[i]=i end
+for i=0,255 do j=(j+S[i]+kb[i%#kb+1])%256 S[i],S[j]=S[j],S[i] end
+local o,t,c,i={},{},0,0
+j=0
+for p=1,#d,2 do
+i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i]
+c=c+1 t[c]=string.char(X(tonumber(d:sub(p,p+1),16),S[(S[i]+S[j])%256]))
+if c==4000 then o[#o+1]=table.concat(t) t={} c=0 end
+end
+o[#o+1]=table.concat(t)
+local code=table.concat(o)
+if code:sub(1,7)~="-- TGP\n" then print("[Tagapaslang] decrypt failed") return end
+MachoIsolatedInject(code)
+"""
+
+
 async def raw_script(req):
     """Loader endpoint: MachoIsolatedInject(MachoWebRequest(URL?key=..)). Only active keys receive the script."""
     key = req.query.get("key", "").strip()[:64]
@@ -663,8 +714,14 @@ async def raw_script(req):
         return lua_msg("Key not authorized - get a license first." if not h else "Your key expired or is suspended.")
     if not store.script:
         return lua_msg("Script is not published yet. Try again later.")
+    if req.query.get("v") == "2":
+        body = await asyncio.get_running_loop().run_in_executor(None, seal_for, key, store.script)
+    elif store.settings.get("lua_plain", True):
+        body = store.script  # legacy one-line loaders
+    else:
+        return lua_msg("Your loader is outdated. Run /redeemlua in Discord to get the new one.")
     store.loads.append({"user": h[0], "ts": time.time()})
-    resp = web.Response(text=store.script, content_type="text/plain", charset="utf-8", headers={"Cache-Control": "no-store"})
+    resp = web.Response(text=body, content_type="text/plain", charset="utf-8", headers={"Cache-Control": "no-store"})
     resp.enable_compression()
     return resp
 
@@ -677,14 +734,14 @@ def public_origin(req):
 
 
 def loader_line(req):
-    """Same one-liner the dashboard shows; the Macho key is read at runtime so one loader fits everyone."""
-    return f'MachoIsolatedInject(MachoWebRequest("{public_origin(req)}/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))'
+    """Encrypted-delivery loader. The Macho key is read at runtime, so one loader fits everyone."""
+    return LOADER_LUA.replace("@URL@", public_origin(req))
 
 
 async def script_get(req):
     need_admin(req)
     return web.json_response({**store.script_meta, "has_script": bool(store.script),
-                              "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET),
+                              "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET), "lua_plain": bool(store.settings.get("lua_plain", True)), "loader": loader_line(req),
                               "lua_note": store.settings.get("lua_note", ""),
                               "claims": store.lua_claims_total(), "loads": len(store.loads),
                               "recent": list(store.lua_log)[::-1][:12]}, headers=NOCACHE)
@@ -813,6 +870,8 @@ async def settings_set(req):
             store.settings["maint_msg"] = str(d["maint_msg"])[:200]
         if "lua_enabled" in d:
             store.settings["lua_enabled"] = bool(d["lua_enabled"])
+        if "lua_plain" in d:
+            store.settings["lua_plain"] = bool(d["lua_plain"])
         if "lua_note" in d:
             store.settings["lua_note"] = str(d["lua_note"]).strip()[:400]
         store.changed()
