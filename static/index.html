@@ -5,189 +5,349 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tagapaslang Menu</title>
 <style>
+:root{
+  --bg:#07070a;--panel:#0d0d12;--panel2:#111118;--line:#1d1d26;--line2:#2a2a36;
+  --txt:#ececf1;--mut:#8a8a97;--dim:#5d5d69;
+  --a1:#ff5bd1;--a2:#9b6bff;--ok:#3ddc7a;--warn:#f0b840;--bad:#ff5d6c;--info:#6cb8ff;
+}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 85% 0%,#2a0f2e 0%,#09090b 45%,#050505 100%);color:#e8e8ec;font:13px/1.4 -apple-system,Segoe UI,Inter,sans-serif}
-.wrap{max-width:1140px;margin:0 auto;padding:18px 20px 60px}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+html{scrollbar-color:#2a2a36 transparent}
+body{margin:0;min-height:100vh;color:var(--txt);font:13.5px/1.45 Inter,-apple-system,"Segoe UI",system-ui,sans-serif;
+  background:
+   radial-gradient(900px 500px at 90% -10%,rgba(155,107,255,.18),transparent 60%),
+   radial-gradient(700px 420px at 0% 0%,rgba(255,91,209,.10),transparent 60%),var(--bg);
+  background-attachment:fixed}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 22px 70px}
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .brand{display:flex;gap:14px;align-items:center}
-.logo{width:58px;height:58px;border-radius:12px;background:#0e0e11;border:1px solid #26262c;display:grid;place-items:center;font-weight:800;font-size:19px;background-image:linear-gradient(90deg,#ff5bd1,#9b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.logo-box{width:58px;height:58px;border-radius:12px;background:#0e0e11;border:1px solid #26262c;display:grid;place-items:center}
-.logo-box span{font-weight:800;font-size:19px;background:linear-gradient(90deg,#ff5bd1,#9b6bff);-webkit-background-clip:text;background-clip:text;color:transparent}
-h1{margin:0;font-size:20px}
-.sub{color:#8d8d98;font-size:12px;margin-top:3px}
-.online{font-size:12px;color:#9a9aa5;display:flex;align-items:center;gap:7px}
-.dot{width:8px;height:8px;border-radius:50%;background:#3ddc5a;box-shadow:0 0 8px #3ddc5a}
-.dot.off{background:#e5484d;box-shadow:0 0 8px #e5484d}
-.grid{display:grid;grid-template-columns:1fr 400px;gap:18px;align-items:start}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:#0b0b0e;border:1px solid #1f1f25;border-radius:18px;padding:20px 18px}
-h2{margin:0 0 14px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#8d8d98}
-.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
-select,input,button{font:inherit;color:#e8e8ec;background:#0b0b0e;border:1px solid #26262c;border-radius:9px;padding:10px 12px;outline:none}
+.mark{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(255,91,209,.18),rgba(155,107,255,.18));border:1px solid var(--line2);box-shadow:0 0 30px rgba(155,107,255,.15)}
+.mark b{font-size:17px;letter-spacing:.5px;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h1{margin:0;font-size:21px;letter-spacing:-.01em}
+.sub{color:var(--mut);font-size:12px;margin-top:2px}
+.head-r{display:flex;align-items:center;gap:12px}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:rgba(13,13,18,.7);font-size:12px;color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(61,220,122,.6);animation:pulse 2s infinite}
+.dot.off{background:var(--bad);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(61,220,122,0)}100%{box-shadow:0 0 0 0 rgba(61,220,122,0)}}
+.me{display:flex;align-items:center;gap:9px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:99px;background:rgba(13,13,18,.7);font-size:12px}
+.me .role{font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:2px 7px;border-radius:99px;background:rgba(155,107,255,.15);color:#c3a6ff}
+/* controls */
+button,select,input{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;outline:none;transition:.15s}
+input:focus,select:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.15)}
 button{cursor:pointer}
-button:hover{border-color:#3a3a44}
-button.pri{background:#2b1633;border-color:#5b2f6e}
-button.pri:hover{background:#38193f}
-.who{margin-left:auto;font-size:11px;color:#8d8d98}
-.who a{color:#b48cff;cursor:pointer;margin-left:6px}
-table{width:100%;border-collapse:collapse}
-th{text-align:left;font-weight:600;color:#8d8d98;font-size:12px;padding:8px 10px}
-td{padding:12px 10px;border-top:1px solid #1a1a1f;vertical-align:middle}
-td.k{font-family:Consolas,monospace;font-size:12px}
-.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;border:1px solid}
-.b-Claimed{color:#3ddc5a;border-color:#1f6a30;background:#0d1f12}
-.b-Unclaimed{color:#e2b93b;border-color:#6a5420;background:#1f1a0d}
-.b-Expired{color:#e5484d;border-color:#6a2024;background:#1f0d0e}
-.rev{color:#ff7b86;border-color:#3a1a1e;padding:8px 12px}
-pre{margin:0;background:#08080a;border:1px solid #1f1f25;border-radius:12px;padding:14px;color:#7cc4ff;font:11px/1.45 Consolas,monospace;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-.right p{color:#8d8d98;font-size:11px;margin:0 0 14px}
-label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d8d98;margin:12px 0 6px}
-.field{width:100%;display:block}
-.box{background:#0b0b0e;border:1px solid #1f1f25;border-radius:9px;padding:11px 12px;min-height:38px;font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all}
-.sec{margin-top:18px}
-.empty{color:#6b6b75;text-align:center;padding:22px 0}
-#login{position:fixed;inset:0;background:rgba(5,5,7,.92);display:none;place-items:center;z-index:9}
-#login .card{width:340px}
-#login input{width:100%;margin-bottom:10px}
-#err{color:#ff7b86;font-size:12px;min-height:16px;margin-bottom:6px}
-.copy{cursor:pointer}
+button:hover{border-color:#3d3d4c;background:#16161f}
+button:active{transform:translateY(1px)}
+.btn-pri{background:linear-gradient(135deg,#8b3fa8,#6a45d6);border-color:transparent;font-weight:600;color:#fff}
+.btn-pri:hover{background:linear-gradient(135deg,#a047c0,#7a55e6);border-color:transparent}
+.btn-ghost{background:transparent}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+.btn-danger{color:var(--bad);border-color:#3a1c22;background:#160c0f}
+.btn-danger:hover{background:#221015;border-color:#5a2630}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat{background:linear-gradient(180deg,var(--panel),#0a0a0f);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;overflow:hidden}
+.stat:after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;background:var(--c,#9b6bff);opacity:.10;filter:blur(10px)}
+.stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.stat .l{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-top:2px}
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+.card{background:linear-gradient(180deg,var(--panel),#0a0a0f);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card+.card{margin-top:18px}
+h2{margin:0 0 14px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:8px}
+h2 .cnt{font-size:11px;color:var(--dim);letter-spacing:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:140px}
+/* tabs */
+.tabs{display:flex;gap:6px;margin:14px 0 6px;flex-wrap:wrap}
+.tab{padding:6px 12px;border-radius:99px;font-size:12px;color:var(--mut);background:transparent;border:1px solid var(--line)}
+.tab.on{color:#fff;background:rgba(155,107,255,.18);border-color:#5b3fa8}
+/* table */
+.tw{overflow-x:auto;margin:0 -6px}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th{text-align:left;font-weight:600;color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:10px 8px}
+td{padding:11px 8px;border-top:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.015)}
+.mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px}
+.keycell{display:flex;align-items:center;gap:8px}
+.cp{opacity:.55;cursor:pointer;padding:3px 6px;border-radius:6px;border:1px solid transparent;background:none;font-size:11px}
+.cp:hover{opacity:1;border-color:var(--line2)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:11.5px;border:1px solid}
+.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-Claimed{color:var(--ok);border-color:#1d5a36;background:rgba(61,220,122,.07)}
+.b-Unclaimed{color:var(--warn);border-color:#5e4a1b;background:rgba(240,184,64,.07)}
+.b-Expired{color:var(--bad);border-color:#5a2230;background:rgba(255,93,108,.07)}
+.left{color:var(--dim);font-size:11px;display:block}
+.empty{color:var(--dim);text-align:center;padding:34px 0}
+/* boxes */
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;white-space:pre-wrap;word-break:break-all;min-height:40px}
+.box.click{cursor:pointer}
+.box.click:hover{border-color:var(--a2)}
+label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
+label:first-of-type{margin-top:0}
+.full{width:100%}
+.ulist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.u{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.u .role{font-size:10px;color:#c3a6ff;text-transform:uppercase;letter-spacing:.08em;margin-left:8px}
+.stack{display:flex;flex-direction:column;gap:8px}
+details summary{cursor:pointer;list-style:none;color:var(--mut);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+details summary::-webkit-details-marker{display:none}
+details summary:before{content:"▸ ";color:var(--a2)}
+details[open] summary:before{content:"▾ "}
+pre{margin:12px 0 0;background:#07070a;border:1px solid var(--line);border-radius:12px;padding:14px;color:#7cc4ff;font:11.5px/1.5 "JetBrains Mono",Consolas,monospace;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+/* login */
+#login{position:fixed;inset:0;display:none;place-items:center;z-index:20;background:radial-gradient(800px 500px at 50% 30%,rgba(155,107,255,.18),transparent 60%),#06060a}
+.lbox{width:min(380px,92vw);padding:30px 28px;background:linear-gradient(180deg,#101018,#0a0a0f);border:1px solid var(--line2);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(155,107,255,.10)}
+.lbox .mark{margin:0 auto 14px;width:64px;height:64px}
+.lbox h1{text-align:center;font-size:20px}
+.lbox .sub{text-align:center;margin-bottom:22px}
+.lbox input{width:100%;margin-bottom:10px;padding:12px 14px}
+#err{color:var(--bad);font-size:12px;min-height:18px;margin:0 0 6px;text-align:center}
+/* toast */
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{padding:11px 16px;border-radius:12px;background:#15151d;border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.5);animation:in .2s ease;font-size:13px}
+.toast.ok{border-color:#1d5a36}.toast.err{border-color:#5a2230;color:#ffb3bb}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:980px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="app" style="display:none">
   <header>
     <div class="brand">
-      <div class="logo-box"><span>TGP</span></div>
+      <div class="mark"><b>TGP</b></div>
       <div><h1>Tagapaslang Menu</h1><div class="sub">Lumuhod kayo kay Brent A.K.A AMA</div></div>
     </div>
-    <div class="online"><span class="dot" id="dot"></span><span id="onl">connecting…</span></div>
+    <div class="head-r">
+      <div class="pill"><span class="dot" id="dot"></span><span id="onl">connecting…</span></div>
+      <div class="me"><span id="meName">—</span><span class="role" id="meRole"></span><button class="btn-sm btn-ghost" id="logout">Logout</button></div>
+    </div>
   </header>
 
+  <div class="stats">
+    <div class="stat" style="--c:#9b6bff"><div class="n" id="sTotal">0</div><div class="l">Total keys</div></div>
+    <div class="stat" style="--c:#3ddc7a"><div class="n" id="sClaimed">0</div><div class="l">Active</div></div>
+    <div class="stat" style="--c:#f0b840"><div class="n" id="sUnclaimed">0</div><div class="l">Unclaimed</div></div>
+    <div class="stat" style="--c:#ff5d6c"><div class="n" id="sExpired">0</div><div class="l">Expired</div></div>
+  </div>
+
   <div class="grid">
-    <div class="card">
-      <h2>License Keys</h2>
-      <div class="bar">
-        <select id="plan">
-          <option value="1">1 Day</option><option value="3" selected>3 Days</option>
-          <option value="7">7 Days</option><option value="15">15 Days</option>
-          <option value="30">30 Days</option><option value="lifetime">Lifetime</option>
-        </select>
-        <select id="count">
-          <option value="1">1 key</option><option value="5">5 keys</option>
-          <option value="10">10 keys</option><option value="25">25 keys</option>
-        </select>
-        <button class="pri" id="gen">Generate</button>
-        <button id="ref">Refresh</button>
-        <span class="who" id="who"></span>
+    <div>
+      <div class="card">
+        <h2>Generate keys</h2>
+        <div class="row">
+          <select id="plan">
+            <option value="1">1 Day</option><option value="3" selected>3 Days</option>
+            <option value="7">7 Days</option><option value="15">15 Days</option>
+            <option value="30">30 Days</option><option value="lifetime">Lifetime</option>
+          </select>
+          <select id="count">
+            <option value="1">1 key</option><option value="5">5 keys</option>
+            <option value="10">10 keys</option><option value="25">25 keys</option>
+          </select>
+          <button class="btn-pri" id="gen">⚡ Generate</button>
+          <button id="ref">↻ Refresh</button>
+        </div>
       </div>
-      <table>
-        <thead><tr><th>Key</th><th>Plan</th><th>Status</th><th>User</th><th>Expiry (PHT)</th><th></th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <h2 style="margin-top:22px">Raw Endpoint — /keys.json</h2>
-      <pre id="raw">[]</pre>
+
+      <div class="card">
+        <h2>License keys <span class="cnt" id="shown"></span></h2>
+        <div class="row">
+          <input class="grow" id="search" placeholder="Search key, user, macho key…">
+        </div>
+        <div class="tabs" id="tabs">
+          <button class="tab on" data-f="All">All</button>
+          <button class="tab" data-f="Unclaimed">Unclaimed</button>
+          <button class="tab" data-f="Claimed">Active</button>
+          <button class="tab" data-f="Expired">Expired</button>
+        </div>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Key</th><th>Plan</th><th>Status</th><th>User</th><th>Expiry (PHT)</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary>Raw endpoint — /keys.json</summary>
+          <pre id="raw">[]</pre>
+        </details>
+      </div>
     </div>
 
-    <div class="card right">
-      <div id="accts" style="display:none">
-        <h2>Accounts</h2>
-        <div id="ulist" style="margin-bottom:8px"></div>
-        <input class="field" id="nu" placeholder="New admin username">
-        <input class="field" id="np" type="password" placeholder="Password (min 6)" style="margin-top:8px">
-        <button class="field" style="margin-top:8px;width:100%" id="nadd">Add admin</button>
-        <div class="sec"></div>
+    <div>
+      <div class="card">
+        <h2>Generated key</h2>
+        <div class="box click" id="gout" title="Click to copy">—</div>
+        <div class="sub" style="margin-top:6px">Click the box to copy all.</div>
       </div>
-      <h2>Endpoints</h2>
-      <p>dikoalam /keys.json — fields: key, machokey, user, expires, license. Live, walang delay. Basta pogi ako Tanginga.</p>
-      <label>Validate a key</label>
-      <input class="field" id="vkey" placeholder="TGP-XXX-XXXX-XXXX">
-      <button class="field" style="margin-top:10px;width:100%" id="val">Validate</button>
-      <div class="box" id="vout" style="margin-top:10px;display:none"></div>
-      <label>Generated key</label>
-      <div class="box copy" id="gout" title="click to copy">—</div>
-      <label>Session</label>
-      <div class="box" id="sess">—</div>
+
+      <div class="card">
+        <h2>Validate a key</h2>
+        <div class="stack">
+          <input class="full" id="vkey" placeholder="TGP-XXX-XXXX-XXXX or macho key">
+          <button class="full" id="val">Validate</button>
+          <div class="box" id="vout" style="display:none"></div>
+        </div>
+      </div>
+
+      <div class="card" id="accts" style="display:none">
+        <h2>Accounts</h2>
+        <div class="ulist" id="ulist"></div>
+        <div class="stack">
+          <input class="full" id="nu" placeholder="New admin username">
+          <input class="full" id="np" type="password" placeholder="Password (min 6)">
+          <button class="full" id="nadd">Add admin</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Endpoint</h2>
+        <div class="box click" id="epurl" title="Click to copy">/keys.json</div>
+        <div class="sub" style="margin-top:8px">Live, no cache. Fields: key, machokey, user, expires, license.</div>
+      </div>
     </div>
   </div>
 </div>
 
 <div id="login">
-  <div class="card">
-    <h2>Admin Login</h2>
+  <div class="lbox">
+    <div class="mark"><b>TGP</b></div>
+    <h1>Tagapaslang Menu</h1>
+    <div class="sub">Admin login</div>
     <input id="lu" placeholder="Username" autocomplete="username">
     <input id="lp" type="password" placeholder="Password" autocomplete="current-password">
     <div id="err"></div>
-    <button class="pri" style="width:100%" id="lgo">Login</button>
+    <button class="btn-pri full" style="padding:12px" id="lgo">Login</button>
   </div>
 </div>
+<div id="toasts"></div>
 
 <script>
 const $=id=>document.getElementById(id);
-let admin=null;
+let admin=null,all=[],filter='All';
+
+function toast(msg,type){const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;$('toasts').append(t);setTimeout(()=>t.remove(),2800)}
+async function copy(text,label){
+  try{await navigator.clipboard.writeText(text);toast((label||'Copied')+' ✓')}
+  catch(e){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();toast((label||'Copied')+' ✓')}
+}
 async function api(path,body){
-  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
   let j={};try{j=await r.json()}catch(e){}
-  if(r.status===401&&path!=='/api/login'){showLogin()}
+  if(r.status===401&&path!=='/api/login')showLogin();
   if(!r.ok)throw Object.assign(new Error(j.error||r.statusText),{status:r.status});
   return j;
 }
-function showLogin(){admin=null;$('accts').style.display='none';$('login').style.display='grid';$('who').textContent='';$('sess').textContent='—'}
-function setAdmin(u,role){admin=u;$('accts').style.display=role==='owner'?'block':'none';if(role==='owner')loadUsers();$('login').style.display='none';
-  $('who').textContent='';$('who').append('Logged in as '+u);
-  const a=document.createElement('a');a.textContent='logout';a.onclick=async()=>{await api('/api/logout',{});showLogin()};$('who').append(a);
-  $('sess').textContent=u+' ('+role+')'}
-function td(text,cls){const t=document.createElement('td');if(cls)t.className=cls;t.textContent=text;return t}
-async function loadRows(){
-  if(!admin)return;
-  const list=await api('/api/licenses');
+function showLogin(){admin=null;$('app').style.display='none';$('login').style.display='grid'}
+function setAdmin(u,role){
+  admin=u;$('login').style.display='none';$('app').style.display='block';
+  $('meName').textContent=u;$('meRole').textContent=role;
+  $('accts').style.display=role==='owner'?'block':'none';
+  if(role==='owner')loadUsers();
+}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+
+function timeLeft(exp){
+  if(exp==='LIFETIME')return '';
+  const ms=new Date(exp.replace(' ','T')+':00+08:00')-Date.now();
+  if(isNaN(ms))return '';
+  if(ms<=0)return 'expired';
+  const m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60);
+  return d>0?d+'d '+h+'h left':h>0?h+'h '+(m%60)+'m left':(m%60)+'m left';
+}
+
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  const c={Claimed:0,Unclaimed:0,Expired:0};all.forEach(l=>c[l.status]++);
+  $('sTotal').textContent=all.length;$('sClaimed').textContent=c.Claimed;
+  $('sUnclaimed').textContent=c.Unclaimed;$('sExpired').textContent=c.Expired;
+  const list=all.filter(l=>(filter==='All'||l.status===filter)&&
+    (!q||[l.key,l.user,l.machokey,l.plan].join(' ').toLowerCase().includes(q)));
+  $('shown').textContent='· '+list.length;
   const tb=$('rows');tb.textContent='';
-  if(!list.length){const tr=document.createElement('tr'),c=td('No keys yet — generate one','empty');c.colSpan=6;tr.append(c);tb.append(tr)}
+  if(!list.length){const tr=el('tr'),td=el('td','empty',all.length?'No keys match':'No keys yet — generate one');td.colSpan=6;tr.append(td);tb.append(tr);return}
   for(const l of list){
-    const tr=document.createElement('tr');
-    tr.append(td(l.key,'k'),td(l.plan));
-    const s=document.createElement('td'),b=document.createElement('span');b.className='badge b-'+l.status;b.textContent=l.status;s.append(b);tr.append(s);
-    tr.append(td(l.user||'—'),td(l.status==='Unclaimed'?'—':(l.expires==='LIFETIME'?'LIFETIME':l.expires)));
-    const a=document.createElement('td'),r=document.createElement('button');r.className='rev';r.textContent='Revoke';
-    r.onclick=async()=>{if(confirm('Revoke '+l.key+'?')){await api('/api/revoke',{key:l.key});refresh()}};
+    const tr=el('tr');
+    const k=el('td');const kc=el('div','keycell');
+    kc.append(el('span','mono',l.key));
+    const cb=el('button','cp','copy');cb.onclick=()=>copy(l.key,'Key copied');kc.append(cb);k.append(kc);
+    tr.append(k,el('td','',l.plan));
+    const s=el('td');s.append(el('span','badge b-'+l.status,l.status==='Claimed'?'Active':l.status));tr.append(s);
+    const u=el('td','',l.user||'—');if(l.machokey){u.title='Macho key: '+l.machokey}tr.append(u);
+    const e=el('td');
+    if(l.status==='Unclaimed')e.textContent='—';
+    else{e.append(el('span','',l.expires==='LIFETIME'?'LIFETIME':l.expires));const tl=timeLeft(l.expires);if(tl)e.append(el('span','left',tl))}
+    tr.append(e);
+    const a=el('td');a.style.textAlign='right';
+    const r=el('button','btn-sm btn-danger','Revoke');
+    r.onclick=async()=>{if(!confirm('Revoke '+l.key+'?'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh()}catch(x){toast(x.message,'err')}};
     a.append(r);tr.append(a);tb.append(tr);
   }
 }
-async function loadUsers(){
-  const list=await api('/api/users');const box=$('ulist');box.textContent='';
-  for(const u of list){const r=document.createElement('div');r.className='box';r.style.marginBottom='6px';r.style.display='flex';r.style.justifyContent='space-between';
-    r.append(u.name+' · '+u.role);
-    if(u.name!==admin){const x=document.createElement('a');x.textContent='remove';x.style.cssText='color:#ff7b86;cursor:pointer';
-      x.onclick=async()=>{if(confirm('Remove '+u.name+'?')){await api('/api/users/del',{name:u.name});loadUsers()}};r.append(x)}
-    box.append(r)}
-}
-$('nadd').onclick=async()=>{try{await api('/api/users/add',{name:$('nu').value,password:$('np').value});$('nu').value=$('np').value='';loadUsers()}catch(e){alert(e.message)}};
+async function loadRows(){if(!admin)return;all=await api('/api/licenses');render()}
 async function loadRaw(){
-  try{const r=await fetch('/keys.json',{cache:'no-store'});$('raw').textContent=JSON.stringify(await r.json(),null,2);
-    $('dot').className='dot';
-    const h=await (await fetch('/health',{cache:'no-store'})).json();$('onl').textContent='online · '+h.time+' PHT'}
-  catch(e){$('dot').className='dot off';$('onl').textContent='offline'}
+  try{
+    const r=await fetch('/keys.json',{cache:'no-store'});$('raw').textContent=JSON.stringify(await r.json(),null,2);
+    const h=await (await fetch('/health',{cache:'no-store'})).json();
+    $('dot').className='dot';$('onl').textContent='online · '+h.time+' PHT';
+  }catch(e){$('dot').className='dot off';$('onl').textContent='offline'}
+}
+async function loadUsers(){
+  try{
+    const list=await api('/api/users');const box=$('ulist');box.textContent='';
+    for(const u of list){
+      const r=el('div','u');const n=el('span','',u.name);n.append(el('span','role',u.role));r.append(n);
+      if(u.name.toLowerCase()!==admin.toLowerCase()){
+        const x=el('button','btn-sm btn-danger','Remove');
+        x.onclick=async()=>{if(!confirm('Remove '+u.name+'?'))return;try{await api('/api/users/del',{name:u.name});toast('Removed');loadUsers()}catch(e){toast(e.message,'err')}};
+        r.append(x);
+      }
+      box.append(r);
+    }
+  }catch(e){}
 }
 async function refresh(){await Promise.all([loadRows().catch(()=>{}),loadRaw()])}
+
 $('gen').onclick=async()=>{
   try{const j=await api('/api/generate',{plan:$('plan').value,count:+$('count').value});
-    $('gout').textContent=j.keys.join('\n');refresh()}catch(e){alert(e.message)}
+    $('gout').textContent=j.keys.join('\n');toast(j.keys.length+' key(s) generated');refresh()}
+  catch(e){toast(e.message,'err')}
 };
-$('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')navigator.clipboard&&navigator.clipboard.writeText(t)};
-$('ref').onclick=refresh;
+$('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
+$('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
+$('epurl').textContent=location.origin+'/keys.json';
+$('ref').onclick=()=>{refresh();toast('Refreshed')};
+$('search').oninput=render;
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));render()};
 $('val').onclick=async()=>{
   const k=$('vkey').value.trim();if(!k)return;
   const j=await (await fetch('/api/validate?key='+encodeURIComponent(k),{cache:'no-store'})).json();
   const o=$('vout');o.style.display='block';
   o.textContent=j.status==='Not found'?'✖ Not found':((j.valid?'✔ Valid':'✖ '+j.status)+'\nPlan: '+j.plan+'\nUser: '+(j.user||'—')+'\nExpires: '+(j.expires||'—'));
 };
+$('vkey').onkeydown=e=>{if(e.key==='Enter')$('val').click()};
+$('nadd').onclick=async()=>{
+  try{await api('/api/users/add',{name:$('nu').value,password:$('np').value});$('nu').value=$('np').value='';toast('Admin added');loadUsers()}
+  catch(e){toast(e.message,'err')}
+};
+$('logout').onclick=async()=>{await api('/api/logout',{});showLogin()};
 async function doLogin(){
-  try{const j=await api('/api/login',{user:$('lu').value,password:$('lp').value});$('err').textContent='';$('lp').value='';setAdmin(j.user,j.role);refresh()}
+  try{const j=await api('/api/login',{user:$('lu').value,password:$('lp').value});
+    $('err').textContent='';$('lp').value='';setAdmin(j.user,j.role);refresh()}
   catch(e){$('err').textContent=e.message}
 }
-$('lgo').onclick=doLogin;$('lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};
+$('lgo').onclick=doLogin;
+$('lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};
+$('lu').onkeydown=e=>{if(e.key==='Enter')$('lp').focus()};
 (async()=>{
   try{const m=await api('/api/me');m.user?setAdmin(m.user,m.role):showLogin()}catch(e){showLogin()}
-  refresh();setInterval(refresh,4000);   // live: re-poll every 4s
+  refresh();
+  setInterval(refresh,4000);          // live: re-poll every 4s
+  setInterval(()=>{if(admin)render()},30000); // keep "time left" fresh
 })();
 </script>
 </body>
