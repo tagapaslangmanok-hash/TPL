@@ -556,8 +556,27 @@ async def watchdog():
         print(f"[bot] still not connected after ~{sec}s (see discord logs above; Discord may be rate-limiting this host)")
 
 
+async def probe_discord():
+    """Direct HTTP check so the logs show exactly what Discord answers this host."""
+    try:
+        async with aiohttp.ClientSession() as ss:
+            for name, url, hdr in (
+                ("gateway", "https://discord.com/api/v10/gateway", {}),
+                ("login", "https://discord.com/api/v10/users/@me", {"Authorization": f"Bot {DISCORD_TOKEN}"}),
+            ):
+                async with ss.get(url, headers=hdr, timeout=aiohttp.ClientTimeout(total=15)) as r:
+                    body = (await r.text())[:160].replace("
+", " ")
+                    if name == "login" and r.status == 200:
+                        body = "token OK (" + str((json.loads(body + "") if False else "bot account")) + ")"
+                    print(f"[probe] {name}: HTTP {r.status} {body}", flush=True)
+    except Exception as e:
+        print(f"[probe] failed: {e!r}", flush=True)
+
+
 async def run_bot():
     import logging
+    await probe_discord()
     discord.utils.setup_logging(level=logging.INFO)
     asyncio.create_task(watchdog())
     try:
