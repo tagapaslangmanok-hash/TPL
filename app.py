@@ -92,6 +92,10 @@ class Store:
         self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later."}
         self.activity = deque(maxlen=400)  # recent feature events (memory only)
         self.featcount = {}
+        self.hist = deque(maxlen=480)      # (ts, online) every 30s
+        self.pings_ok = 0
+        self.last_ping = 0
+        self.rejected = deque(maxlen=15)   # recent pings from keys that have no access
         self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
         self.lock = asyncio.Lock()
         self.dirty = asyncio.Event()
@@ -249,7 +253,13 @@ class Store:
     def ping(self, machokey, ingame):
         h = self.holder(machokey)
         if not h or not h[3]:
+            if machokey:
+                mk = machokey if len(machokey) <= 8 else machokey[:4] + "…" + machokey[-3:]
+                self.rejected.append({"ts": int(time.time()), "key": mk,
+                                      "why": "expired / suspended" if h else "key not in database"})
             return False
+        self.pings_ok += 1
+        self.last_ping = time.time()
         t = time.time()
         p = self.presence.get(machokey)
         if p and t - p["ts"] > 600:
@@ -285,6 +295,10 @@ class Store:
                 p.setdefault("features", {})[label] = (state == "on")
             n += 1
         return n
+
+    def diag(self):
+        return {"pings_ok": self.pings_ok, "last_ping_ago": int(time.time() - self.last_ping) if self.last_ping else None,
+                "rejected": list(self.rejected)[::-1]}
 
     def activity_view(self, limit=60):
         feed = list(self.activity)[-limit:][::-1]
@@ -520,6 +534,16 @@ async def event(req):
     key = req.query.get("key", "").strip()[:64]
     n = store.record_events(key, req.query.get("e", "")[:1500]) if key else 0
     return web.json_response({"ok": n > 0}, headers=NOCACHE)
+
+
+async def history(req):
+    need_admin(req)
+    return web.json_response({"points": [{"ts": t, "n": n} for t, n in store.hist]}, headers=NOCACHE)
+
+
+async def diag(req):
+    need_admin(req)
+    return web.json_response(store.diag(), headers=NOCACHE)
 
 
 async def activity(req):
@@ -862,13 +886,23 @@ async def keepalive(session):
             print("[keepalive]", e)
 
 
+async def sampler():
+    while True:
+        try:
+            store.hist.append((int(time.time()), sum(1 for u in store.online_list() if u["online"])))
+        except Exception as e:
+            print("[sampler]", e)
+        await asyncio.sleep(30)
+
+
 async def on_startup(app):
     app["http"] = aiohttp.ClientSession()
     await store.load(app["http"])
     if ADMIN_PASSWORD:  # env is the source of truth for the owner account
         store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
         store._save_local()
-    app["tasks"] = [asyncio.create_task(store.pusher()), asyncio.create_task(keepalive(app["http"]))]
+    app["tasks"] = [asyncio.create_task(store.pusher()), asyncio.create_task(keepalive(app["http"])),
+                    asyncio.create_task(sampler())]
     print(f"[bot] DISCORD_TOKEN present: {bool(DISCORD_TOKEN)} (length {len(DISCORD_TOKEN)}, expected ~70)")
     if DISCORD_TOKEN:
         app["tasks"].append(asyncio.create_task(run_bot()))
@@ -889,7 +923,7 @@ def make_app():
     app = web.Application()
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/banner.png", banner), web.get("/logo.png", logo), web.get("/health", health),
-        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/event", event), web.get("/api/history", history), web.get("/api/diag", diag), web.get("/api/activity", activity), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
         web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
