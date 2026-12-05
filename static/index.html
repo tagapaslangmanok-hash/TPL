@@ -213,6 +213,62 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .toast.ok{border-color:#1d5a36}.toast.err{border-color:#5a2230;color:#ffb3bb}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 
+/* ---------- 3D scene ---------- */
+.scene{position:fixed;inset:0;z-index:-3;overflow:hidden;pointer-events:none;perspective:700px}
+.floor{position:absolute;left:-60%;right:-60%;bottom:-6%;height:62%;transform-origin:50% 100%;
+  transform:rotateX(66deg) translate3d(calc(var(--px,0)*-60px),0,0);opacity:.55;
+  background-image:linear-gradient(rgba(155,107,255,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(155,107,255,.28) 1px,transparent 1px);
+  background-size:58px 58px;-webkit-mask-image:linear-gradient(to top,#000 0%,transparent 88%);mask-image:linear-gradient(to top,#000 0%,transparent 88%);
+  animation:floorMove 9s linear infinite}
+@keyframes floorMove{to{background-position:0 58px,0 0}}
+.card{box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 3px 0 #090910,0 5px 0 #07070c,0 28px 48px -22px rgba(0,0,0,.95)}
+.card:hover{box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 3px 0 #0c0a18,0 5px 0 #08070f,0 34px 60px -22px rgba(130,90,255,.4)}
+.card>h2{transform:translateZ(18px)}
+.nav button{transition:.15s}
+.nav button:hover{transform:translateX(4px)}
+.page{animation:pageIn .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes pageIn{from{opacity:0;transform:perspective(1400px) rotateX(7deg) translateY(18px) scale(.985)}}
+
+/* hero */
+.hero3d{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:10px;padding:26px 32px;overflow:hidden;min-height:260px;border-radius:22px;border:1px solid var(--line2);
+  background:radial-gradient(520px 260px at 82% 45%,rgba(155,107,255,.30),transparent 70%),radial-gradient(420px 220px at 8% 0%,rgba(255,91,209,.15),transparent 70%),linear-gradient(180deg,#10101a,#0a0a10);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 3px 0 #090910,0 5px 0 #07070c,0 34px 64px -26px rgba(120,80,255,.5)}
+.hero3d .tag{font-size:10px}
+.hero3d h1{margin:6px 0 6px;font-size:36px;letter-spacing:-.03em}
+.hero3d p{margin:0 0 18px;color:var(--mut);max-width:48ch}
+.h3-stage{position:relative;height:230px;perspective:900px;display:grid;place-items:center}
+.h3-tilt{position:relative;width:150px;height:150px;transform-style:preserve-3d;transition:transform .14s ease-out;
+  transform:rotateX(calc(var(--py,0)*-34deg)) rotateY(calc(var(--px,0)*56deg))}
+.cube{position:absolute;inset:0;transform-style:preserve-3d;animation:spin 24s linear infinite}
+@keyframes spin{from{transform:rotateX(-20deg) rotateY(0)}to{transform:rotateX(-20deg) rotateY(360deg)}}
+.cube .f{position:absolute;inset:0;display:grid;place-content:center;text-align:center;border:1px solid rgba(155,107,255,.6);
+  background:linear-gradient(135deg,rgba(155,107,255,.26),rgba(255,91,209,.10));box-shadow:inset 0 0 34px rgba(155,107,255,.28),0 0 26px rgba(155,107,255,.18)}
+.cube .f b{font-size:38px;line-height:1;letter-spacing:-.02em}
+.cube .f span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#cdbbff;margin-top:6px}
+.cube .f img{width:78px;filter:drop-shadow(0 0 10px rgba(155,107,255,.6))}
+.cube .f1{transform:rotateY(0deg) translateZ(75px)}
+.cube .f2{transform:rotateY(90deg) translateZ(75px)}
+.cube .f3{transform:rotateY(180deg) translateZ(75px)}
+.cube .f4{transform:rotateY(270deg) translateZ(75px)}
+.cube .f5{transform:rotateX(90deg) translateZ(75px)}
+.cube .f6{transform:rotateX(-90deg) translateZ(75px)}
+.ring{position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid rgba(255,91,209,.32);transform:translate(-50%,-50%) rotateX(74deg);animation:orbit 9s linear infinite}
+.ring:after{content:"";position:absolute;top:-4.5px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#ff5bd1;box-shadow:0 0 14px #ff5bd1}
+.ring.r1{width:240px;height:240px}
+.ring.r2{width:310px;height:310px;border-color:rgba(108,184,255,.26);animation-duration:14s;animation-direction:reverse}
+.ring.r2:after{background:#6cb8ff;box-shadow:0 0 14px #6cb8ff}
+@keyframes orbit{to{transform:translate(-50%,-50%) rotateX(74deg) rotateZ(360deg)}}
+.hero3d .row button{white-space:nowrap}
+
+/* login 3D */
+.lbox{animation:none;transform-style:preserve-3d;transition:transform .15s ease-out;
+  transform:perspective(900px) rotateY(calc(var(--px,0)*16deg)) rotateX(calc(var(--py,0)*-12deg))}
+.lbox img{transform:translateZ(46px)}
+.lbox h1{transform:translateZ(24px)}
+@media(hover:none){.lbox{animation:lbox 7s ease-in-out infinite;transform:none}}
+@media(max-width:900px){.hero3d{grid-template-columns:1fr;padding:22px 20px}.h3-stage{height:200px}.hero3d h1{font-size:28px}}
+@media(prefers-reduced-motion:reduce){.cube,.ring,.floor,.page{animation:none}.h3-tilt,.lbox{transform:none}}
+
 /* ---------- responsive ---------- */
 @media(max-width:1180px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
 @media(max-width:900px){
@@ -228,6 +284,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 </style>
 </head>
 <body>
+<div class="scene"><div class="floor"></div></div>
 <div class="orb a"></div><div class="orb b"></div>
 
 <div id="app">
@@ -258,6 +315,25 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 
     <!-- ===== OVERVIEW ===== -->
     <section class="page" data-page="overview">
+      <div class="hero3d mb">
+        <div>
+          <span class="tag">WELCOME BACK</span>
+          <h1 id="heroName">—</h1>
+          <p id="heroLine">Loading your panel…</p>
+          <div class="row"><button class="btn-pri" data-go="keys">⚡ Generate keys</button><button data-go="script">⬆ Publish script</button><button data-go="live">● Live users</button></div>
+        </div>
+        <div class="h3-stage"><div class="h3-tilt">
+          <div class="ring r1"></div><div class="ring r2"></div>
+          <div class="cube">
+            <div class="f f1"><b id="cbOn">0</b><span>Online</span></div>
+            <div class="f f2"><b id="cbAct">0</b><span>Active keys</span></div>
+            <div class="f f3"><b id="cbUn">0</b><span>Unclaimed</span></div>
+            <div class="f f4"><b id="cbEx">0</b><span>Expired</span></div>
+            <div class="f f5"><img src="/logo.png" alt=""></div>
+            <div class="f f6"><img src="/logo.png" alt=""></div>
+          </div>
+        </div></div>
+      </div>
       <div class="grid g5 mb">
         <div class="card stat" style="--c:#3ddc7a"><div class="n" id="sOnline">0</div><div class="l">Online now</div><div class="d" id="sPeak">peak: 0</div></div>
         <div class="card stat" style="--c:#9b6bff"><div class="n" id="sTotal">0</div><div class="l">Total keys</div><div class="d">all licenses</div></div>
@@ -270,6 +346,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
         <div class="card"><h2>Key status</h2><div class="donutwrap"><svg class="donut" id="donut" viewBox="0 0 140 140"></svg><div class="legend" id="legend"></div></div></div>
       </div>
       <div class="card mb"><h2>Menu script <span class="right cnt"><button class="btn-sm" id="ovGo">Manage →</button></span></h2><div class="row" style="gap:14px"><span class="state off" id="ovState">…</span><span class="mono" id="ovVer">—</span><span class="sub" id="ovSub"></span></div></div>
+      <div class="card mb"><h2>Expiring soon <span class="cnt" id="expCnt"></span><span class="right cnt">next 72 hours</span></h2><div class="ucards" id="expList"></div></div>
       <div class="grid g2e">
         <div class="card"><h2><span class="dot"></span>Live now <span class="cnt" id="liveCnt"></span></h2><div class="stack" id="liveMini"></div></div>
         <div class="card"><h2>Recent activity</h2><div class="feed" id="feedMini" style="max-height:340px"></div></div>
@@ -352,7 +429,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
           <h2>/redeemlua · Discord</h2>
           <div class="stack">
             <label class="swrow"><span class="sw"><input type="checkbox" id="luaOn"><i></i></span><span>Members can claim the Lua with <b class="mono">/redeemlua</b></span></label>
-            <label class="swrow"><span class="sw"><input type="checkbox" id="luaPlain"><i></i></span><span>Still serve the old plain loader <span class="sub">(turn off so everyone must use the encrypted one)</span></span></label>
+            <label class="swrow"><span class="sw"><input type="checkbox" id="luaPlain"><i></i></span><span>Simple one-liner loader <span class="sub">(on = short one-liner · off = longer loader that also encrypts the script on the wire)</span></span></label>
             <div><label class="lb">Note shown under the loader (optional)</label><textarea id="luaNote" maxlength="400" placeholder="e.g. Open a ticket if it won't inject."></textarea></div>
             <div class="row"><button class="btn-pri" id="luaSave">Save</button><span class="sub">Needs an active license on their Discord account.</span></div>
             <div><label class="lb">What members see</label><div class="dc" id="dcPrev"></div></div>
@@ -456,7 +533,7 @@ $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.p)};
 function showLogin(){admin=null;$('app').style.display='none';$('login').style.display='grid'}
 function setAdmin(u,r){
   admin=u;role=r;$('login').style.display='none';$('app').style.display='block';
-  $('meName').textContent=u;$('meRole').textContent=r;$('meAv').textContent=u.slice(0,1).toUpperCase();
+  $('meName').textContent=u;$('heroName').textContent=u;$('meRole').textContent=r;$('meAv').textContent=u.slice(0,1).toUpperCase();
   $('navAcc').style.display=r==='owner'?'flex':'none';
   loadCfg();
   go((location.hash||'#overview').slice(1));
@@ -517,7 +594,7 @@ function liveRow(u,big){
 }
 function renderOnline(list){
   const on=list.filter(u=>u.online);
-  $('sOnline').textContent=on.length;$('navOnline').textContent=on.length;
+  $('sOnline').textContent=on.length;$('navOnline').textContent=on.length;$('cbOn').textContent=on.length;heroUpdate();
   $('liveCnt').textContent='· '+on.length+' online';$('liveCnt2').textContent='· '+on.length+' online';
   $('chartNow').textContent=on.length+' now';
   const mini=$('liveMini');mini.textContent='';
@@ -562,6 +639,7 @@ function renderStats(){
   const c={Claimed:0,Unclaimed:0,Expired:0,Suspended:0};all.forEach(l=>c[l.status]++);
   $('sTotal').textContent=all.length;$('sClaimed').textContent=c.Claimed;$('sUnclaimed').textContent=c.Unclaimed;$('sExpired').textContent=c.Expired;
   $('sSusp').textContent=c.Suspended+' suspended';drawDonut(c,all.length);
+  $('cbAct').textContent=c.Claimed;$('cbUn').textContent=c.Unclaimed;$('cbEx').textContent=c.Expired;heroUpdate();renderExpiring();
 }
 function renderRows(){
   const q=$('search').value.trim().toLowerCase();
@@ -674,6 +752,18 @@ $('scUp').onclick=async()=>{
 $('luaOn').onchange=$('luaPlain').onchange=$('luaNote').oninput=()=>{luaDirty=true;drawPrev()};
 $('luaSave').onclick=async()=>{try{await api('/api/settings',{lua_enabled:$('luaOn').checked,lua_plain:$('luaPlain').checked,lua_note:$('luaNote').value});luaDirty=false;toast('/redeemlua saved');loadScript()}catch(e){toast(e.message,'err')}};
 $('ovGo').onclick=()=>go('script');
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+function heroUpdate(){$('heroLine').textContent=$('cbOn').textContent+' online now · '+$('cbAct').textContent+' active keys · '+$('cbUn').textContent+' unclaimed · '+$('cbEx').textContent+' expired'}
+function renderExpiring(){
+  const box=$('expList');box.textContent='';const t=Date.now();
+  const rows=all.filter(l=>l.status==='Claimed'&&l.expires&&l.expires!=='LIFETIME')
+    .map(l=>({l,ms:new Date(l.expires.replace(' ','T')+':00+08:00')-t})).filter(x=>x.ms>0&&x.ms<72*3600e3).sort((a,b)=>a.ms-b.ms).slice(0,6);
+  $('expCnt').textContent='· '+rows.length;
+  if(!rows.length){box.append(el('div','empty','Nothing expires in the next 3 days'));return}
+  rows.forEach(({l})=>{const r=el('div','ulive');r.append(el('div','av',(l.user||'?').slice(0,1).toUpperCase()));
+    const m=el('div');m.style.minWidth='0';m.append(el('div','nm',l.user||'—'),el('div','meta',l.key+' · '+l.plan));
+    r.append(m,el('div','rt',timeLeft(l.expires)));box.append(r)});
+}
 $('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh()}catch(e){toast(e.message,'err')}};
 $('search').oninput=()=>{limit=50;renderRows()};
 $('more').onclick=()=>{limit+=50;renderRows()};
@@ -686,14 +776,17 @@ $('vkey').onkeydown=e=>{if(e.key==='Enter')$('val').click()};
 $('nadd').onclick=async()=>{try{await api('/api/users/add',{name:$('nu').value,password:$('np').value});$('nu').value=$('np').value='';toast('Admin added');loadUsers()}catch(e){toast(e.message,'err')}};
 $('cfgSave').onclick=async()=>{try{await api('/api/settings',{announcement:$('cfgAnn').value,maintenance:$('cfgMaint').checked,maint_msg:$('cfgMsg').value});toast('Settings saved')}catch(e){toast(e.message,'err')}};
 
-/* ---------- 3D tilt + glare on cards ---------- */
+/* ---------- 3D: parallax scene + card tilt ---------- */
 (function(){
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  const root=document.documentElement;let raf=0,mx=0,my=0;
+  addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;root.style.setProperty('--px',mx.toFixed(3));root.style.setProperty('--py',my.toFixed(3))})});
   document.querySelectorAll('.card').forEach(c=>{
-    const amp=c.classList.contains('stat')?8:1.6;
+    const amp=c.classList.contains('stat')?10:3;
     const g=document.createElement('div');g.className='glare';c.append(g);
     c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-      c.style.transform='perspective(1000px) rotateX('+((.5-y)*amp)+'deg) rotateY('+((x-.5)*amp)+'deg)';
+      c.style.transform='perspective(1000px) rotateX('+((.5-y)*amp)+'deg) rotateY('+((x-.5)*amp)+'deg) translateZ(0)';
       c.style.setProperty('--mx',(x*100)+'%');c.style.setProperty('--my',(y*100)+'%')});
     c.addEventListener('mouseleave',()=>{c.style.transform=''});
   });
