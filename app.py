@@ -88,6 +88,7 @@ class Store:
         self.licenses = []
         self.imports = []
         self.users = {}
+        self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later."}
         self.presence = {}  # macho key -> {"ts": epoch, "name": ingame name, "first": epoch}
         self.lock = asyncio.Lock()
         self.dirty = asyncio.Event()
@@ -103,6 +104,7 @@ class Store:
             d = json.loads(self._file().read_text("utf-8"))
             self.licenses, self.imports = d["licenses"], d["imports"]
             self.users = d.get("users", {})
+            self.settings.update(d.get("settings", {}))
             return True
         except Exception:
             return False
@@ -124,6 +126,7 @@ class Store:
                 d = json.loads(body)
                 self.licenses, self.imports = d["licenses"], d["imports"]
                 self.users = d.get("users", {})
+                self.settings.update(d.get("settings", {}))
                 self._save_local()
                 self.can_push = True
                 print("[store] restored database from GitHub backup")
@@ -139,7 +142,8 @@ class Store:
         print("[store] fresh database (seeded)")
 
     def dump(self):
-        return json.dumps({"licenses": self.licenses, "imports": self.imports, "users": self.users}, indent=2)
+        return json.dumps({"licenses": self.licenses, "imports": self.imports, "users": self.users,
+                           "settings": self.settings}, indent=2)
 
     # -- accounts
     @staticmethod
@@ -211,6 +215,8 @@ class Store:
     def status(self, lic):
         if lic["status"] == "unclaimed":
             return "Unclaimed"
+        if lic.get("suspended"):
+            return "Suspended"
         if lic.get("expires") and lic["expires"] != "LIFETIME" and parse_exp(lic["expires"]) <= now():
             return "Expired"
         return "Claimed"
@@ -218,7 +224,7 @@ class Store:
     def keys_json(self):
         out = [dict(x) for x in self.imports]
         for l in self.licenses:
-            if l["status"] == "claimed":
+            if l["status"] == "claimed" and not l.get("suspended"):
                 e = {"key": l["machokey"], "machokey": l["machokey"], "user": l["user"],
                      "expires": l["expires"], "license": l["key"]}
                 if l.get("admin"):
@@ -325,6 +331,63 @@ class Store:
         self.changed()
         return lic, None
 
+    def extend(self, key, days):
+        lic = self.find(key)
+        if not lic:
+            return None, "Key not found."
+        if lic["status"] == "unclaimed":
+            if not lic["days"]:
+                return None, "That key is lifetime already."
+            lic["days"] += days
+            lic["plan"] = plan_label(lic["days"])
+        else:
+            if lic["expires"] == "LIFETIME":
+                return None, "That key is lifetime already."
+            base = max(now(), parse_exp(lic["expires"]))
+            lic["expires"] = fmt_exp(base + timedelta(days=days))
+        self.changed()
+        return lic, None
+
+    def suspend(self, key, flag):
+        lic = self.find(key)
+        if not lic:
+            return None, "Key not found."
+        if lic["status"] != "claimed":
+            return None, "Only redeemed keys can be suspended."
+        lic["suspended"] = bool(flag)
+        self.changed()
+        return lic, None
+
+    def by_discord(self, discord_id):
+        return [l for l in self.licenses if l.get("discord_id") == str(discord_id) and l["status"] == "claimed"]
+
+    def reset_machokey(self, discord_id, newkey):
+        mine = self.by_discord(discord_id)
+        mine = [l for l in mine if self.status(l) in ("Claimed", "Suspended")]
+        if not mine:
+            return None, "You have no active license."
+        lic = mine[-1]
+        newkey = newkey.strip()
+        if not newkey or len(newkey) > 64:
+            return None, "Invalid macho key."
+        if newkey == lic["machokey"]:
+            return None, "That is already your macho key."
+        left = lic.get("last_reset", 0) + 7 * 86400 - time.time()
+        if left > 0:
+            return None, f"You can reset again in {int(left // 3600)}h."
+        if self.holder(newkey):
+            return None, "That macho key already has access."
+        lic["machokey"] = newkey
+        lic["last_reset"] = int(time.time())
+        self.changed()
+        return lic, None
+
+    def stats(self):
+        c = {"Claimed": 0, "Unclaimed": 0, "Expired": 0, "Suspended": 0}
+        for l in self.licenses:
+            c[self.status(l)] += 1
+        return {**c, "total": len(self.licenses), "online": sum(1 for u in self.online_list() if u["online"])}
+
     def revoke(self, key):
         lic = self.find(key)
         if not lic:
@@ -422,21 +485,87 @@ async def bot_api(req):
         return web.json_response({"error": "unauthorized"}, status=401)
     act = req.match_info["act"]
     d = await req.json()
+    S = lambda k, n=64: str(d.get(k, ""))[:n]
     async with store.lock:
         if act == "redeem":
-            lic, err = store.redeem(str(d.get("license", "")), str(d.get("machokey", "")),
-                                    str(d.get("user", "?"))[:32], str(d.get("discord_id", "")))
-            return web.json_response({"error": err} if err else {"license": lic_view(lic)})
-        if act == "genkey":
+            lic, err = store.redeem(S("license"), S("machokey"), S("user", 32) or "?", S("discord_id"))
+        elif act == "genkey":
             days = max(0, min(int(d.get("days", 0)), 3650))
             amount = max(1, min(int(d.get("amount", 1)), 25))
             return web.json_response({"keys": store.generate(days, amount), "plan": plan_label(days)})
-        if act == "revoke":
-            return web.json_response({"ok": store.revoke(str(d.get("key", "")))})
-        if act == "keyinfo":
-            l = store.find(str(d.get("key", "")))
+        elif act == "revoke":
+            return web.json_response({"ok": store.revoke(S("key"))})
+        elif act == "keyinfo":
+            l = store.find(S("key"))
             return web.json_response({"license": lic_view(l)} if l else {"error": "Key not found."})
-    return web.json_response({"error": "unknown action"}, status=404)
+        elif act == "mykey":
+            return web.json_response({"licenses": [lic_view(l) for l in store.by_discord(S("discord_id"))]})
+        elif act == "resetkey":
+            lic, err = store.reset_machokey(S("discord_id"), S("machokey"))
+        elif act == "adduser":
+            try:
+                months = int(d.get("months", 0))
+            except (TypeError, ValueError):
+                months = -1
+            if not 0 <= months <= 120:
+                return web.json_response({"error": "months must be 0-120 (0 = lifetime)"})
+            lic, err = store.add_user(S("user", 32), S("machokey"), months, d.get("admin", True))
+        elif act == "extend":
+            lic, err = store.extend(S("key"), max(1, min(int(d.get("days", 1)), 3650)))
+        elif act == "suspend":
+            lic, err = store.suspend(S("key"), d.get("flag", True))
+        elif act == "list":
+            want = S("status")
+            rows = [lic_view(l) for l in reversed(store.licenses) if not want or store.status(l) == want]
+            return web.json_response({"licenses": rows[:int(d.get("limit", 15))], "total": len(rows)})
+        elif act == "stats":
+            return web.json_response(store.stats())
+        elif act == "online":
+            return web.json_response({"users": store.online_list()})
+        elif act == "announce":
+            store.settings["announcement"] = S("text", 300)
+            store.changed()
+            return web.json_response({"ok": True, "announcement": store.settings["announcement"]})
+        elif act == "maintenance":
+            store.settings["maintenance"] = bool(d.get("on"))
+            if S("msg", 200):
+                store.settings["maint_msg"] = S("msg", 200)
+            store.changed()
+            return web.json_response({"ok": True, **store.settings})
+        else:
+            return web.json_response({"error": "unknown action"}, status=404)
+    return web.json_response({"error": err} if err else {"license": lic_view(lic)})
+
+
+async def config(req):
+    st = store.settings
+    return web.json_response({"announcement": st["announcement"], "maintenance": st["maintenance"],
+                              "maint_msg": st["maint_msg"]}, headers=NOCACHE)
+
+
+async def settings_get(req):
+    need_admin(req)
+    return web.json_response(store.settings, headers=NOCACHE)
+
+
+async def settings_set(req):
+    need_admin(req)
+    d = await req.json()
+    async with store.lock:
+        store.settings["announcement"] = str(d.get("announcement", ""))[:300]
+        store.settings["maintenance"] = bool(d.get("maintenance"))
+        if str(d.get("maint_msg", "")).strip():
+            store.settings["maint_msg"] = str(d["maint_msg"])[:200]
+        store.changed()
+    return web.json_response({"ok": True, **store.settings}, headers=NOCACHE)
+
+
+async def suspend_ep(req):
+    need_admin(req)
+    d = await req.json()
+    async with store.lock:
+        lic, err = store.suspend(str(d.get("key", "")), d.get("flag", True))
+    return web.json_response({"error": err} if err else {"ok": True})
 
 
 async def login(req):
@@ -704,7 +833,8 @@ def make_app():
     app = web.Application()
     app.add_routes([
         web.get("/", index), web.get("/keys.json", keys_json), web.get("/health", health),
-        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.post("/api/login", login), web.post("/api/logout", logout),
+        web.get("/api/validate", validate), web.get("/api/ping", ping), web.get("/api/online", online), web.post("/api/bot/{act}", bot_api), web.get("/api/config", config), web.get("/api/settings", settings_get),
+        web.post("/api/settings", settings_set), web.post("/api/suspend", suspend_ep), web.post("/api/login", login), web.post("/api/logout", logout),
         web.get("/api/me", me), web.get("/api/users", users_list), web.post("/api/users/add", users_add), web.post("/api/users/del", users_del), web.get("/api/licenses", licenses), web.post("/api/generate", generate),
         web.post("/api/revoke", revoke), web.post("/api/adduser", add_user),
     ])

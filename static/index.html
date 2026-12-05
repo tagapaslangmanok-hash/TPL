@@ -76,6 +76,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .b-Claimed{color:var(--ok);border-color:#1d5a36;background:rgba(61,220,122,.07)}
 .b-Unclaimed{color:var(--warn);border-color:#5e4a1b;background:rgba(240,184,64,.07)}
+.b-Suspended{color:var(--info);border-color:#244a6a;background:rgba(108,184,255,.07)}
 .b-Expired{color:var(--bad);border-color:#5a2230;background:rgba(255,93,108,.07)}
 .left{color:var(--dim);font-size:11px;display:block}
 .empty{color:var(--dim);text-align:center;padding:34px 0}
@@ -239,6 +240,7 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
           <button class="tab" data-f="Unclaimed">Unclaimed</button>
           <button class="tab" data-f="Claimed">Active</button>
           <button class="tab" data-f="Expired">Expired</button>
+          <button class="tab" data-f="Suspended">Suspended</button>
         </div>
         <div class="tw">
           <table>
@@ -269,6 +271,18 @@ button:not(.btn-pri):not(.tab):not(.cp):hover{transform:translateY(-1px)}
           <input class="full" id="vkey" placeholder="TGP-XXX-XXXX-XXXX or macho key">
           <button class="full" id="val">Validate</button>
           <div class="box" id="vout" style="display:none"></div>
+        </div>
+      </div>
+
+      <div class="card" id="cfgcard">
+        <h2>Menu settings</h2>
+        <div class="stack">
+          <input class="full" id="cfgAnn" placeholder="Announcement shown when the menu loads">
+          <label style="margin:4px 0 0;display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--txt)">
+            <input type="checkbox" id="cfgMaint" style="width:auto"> Maintenance mode (locks the menu for non-admins)
+          </label>
+          <input class="full" id="cfgMsg" placeholder="Maintenance message">
+          <button class="full" id="cfgSave">Save settings</button>
         </div>
       </div>
 
@@ -326,6 +340,7 @@ function setAdmin(u,role){
   $('meName').textContent=u;$('meRole').textContent=role;
   $('accts').style.display=role==='owner'?'block':'none';
   if(role==='owner')loadUsers();
+  loadCfg();
 }
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 
@@ -340,7 +355,7 @@ function timeLeft(exp){
 
 function render(){
   const q=$('search').value.trim().toLowerCase();
-  const c={Claimed:0,Unclaimed:0,Expired:0};all.forEach(l=>c[l.status]++);
+  const c={Claimed:0,Unclaimed:0,Expired:0,Suspended:0};all.forEach(l=>c[l.status]++);
   $('sTotal').textContent=all.length;$('sClaimed').textContent=c.Claimed;
   $('sUnclaimed').textContent=c.Unclaimed;$('sExpired').textContent=c.Expired;
   const list=all.filter(l=>(filter==='All'||l.status===filter)&&
@@ -360,7 +375,12 @@ function render(){
     if(l.status==='Unclaimed')e.textContent='—';
     else{e.append(el('span','',l.expires==='LIFETIME'?'LIFETIME':l.expires));const tl=timeLeft(l.expires);if(tl)e.append(el('span','left',tl))}
     tr.append(e);
-    const a=el('td');a.style.textAlign='right';
+    const a=el('td');a.style.textAlign='right';a.style.whiteSpace='nowrap';
+    if(l.status==='Claimed'||l.status==='Suspended'){
+      const sp=el('button','btn-sm',l.status==='Suspended'?'Resume':'Suspend');sp.style.marginRight='6px';
+      sp.onclick=async()=>{try{await api('/api/suspend',{key:l.key,flag:l.status!=='Suspended'});toast(l.status==='Suspended'?'Resumed':'Suspended');refresh()}catch(x){toast(x.message,'err')}};
+      a.append(sp);
+    }
     const r=el('button','btn-sm btn-danger','Revoke');
     r.onclick=async()=>{if(!confirm('Revoke '+l.key+'?'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh()}catch(x){toast(x.message,'err')}};
     a.append(r);tr.append(a);tb.append(tr);
@@ -422,6 +442,8 @@ $('auGo').onclick=async()=>{
     toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh();
   }catch(e){toast(e.message,'err')}
 };
+async function loadCfg(){try{const c=await api('/api/settings');$('cfgAnn').value=c.announcement||'';$('cfgMaint').checked=!!c.maintenance;$('cfgMsg').value=c.maint_msg||''}catch(e){}}
+$('cfgSave').onclick=async()=>{try{await api('/api/settings',{announcement:$('cfgAnn').value,maintenance:$('cfgMaint').checked,maint_msg:$('cfgMsg').value});toast('Settings saved')}catch(e){toast(e.message,'err')}};
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
 $('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
 $('epurl').textContent=location.origin+'/keys.json';
