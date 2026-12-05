@@ -42,8 +42,8 @@ async def call(act, **body):
 
 
 def is_admin(i):
-    p = getattr(i.user, "guild_permissions", None)
-    return str(i.user.id) in ADMIN_IDS or bool(p and p.administrator)
+    # i.permissions comes straight from Discord's interaction payload (works without member intents)
+    return str(i.user.id) in ADMIN_IDS or bool(i.permissions.administrator)
 
 
 def plan(l):
