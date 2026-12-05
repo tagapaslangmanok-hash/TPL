@@ -162,6 +162,43 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .chk input{width:auto}
 pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;padding:14px;color:#7cc4ff;font:11.5px/1.5 "JetBrains Mono",Consolas,monospace;max-height:380px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 
+/* ---------- script page ---------- */
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hero .big{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.state{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:99px;font-size:12px;border:1px solid;white-space:nowrap}
+.state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.state.on{color:var(--ok);border-color:#1d5a36;background:rgba(61,220,122,.07)}
+.state.off{color:var(--warn);border-color:#5e4a1b;background:rgba(240,184,64,.07)}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.kv>div{padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.kv b{display:block;font-size:15px;margin-bottom:1px}
+.kv span{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.drop{display:block;border:1.5px dashed var(--line2);border-radius:16px;padding:28px 16px;text-align:center;color:var(--mut);cursor:pointer;transition:.15s;background:rgba(18,18,26,.5)}
+.drop:hover,.drop.over{border-color:var(--a2);background:rgba(155,107,255,.08)}
+.drop b{display:block;color:var(--txt);margin-bottom:4px;word-break:break-all}
+.drop input{display:none}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#22222e;border:1px solid var(--line2);transition:.2s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#8b8b9a;transition:.2s}
+.sw input:checked+i{background:rgba(155,107,255,.35);border-color:var(--a2)}
+.sw input:checked+i:after{transform:translateX(18px);background:#fff}
+.swrow{display:flex;align-items:center;gap:12px;cursor:pointer}
+textarea{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;outline:none;resize:vertical;width:100%;min-height:74px;transition:.15s}
+textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)}
+.dc{border-left:4px solid var(--a2);border-radius:6px;background:#2b2d31;padding:12px 14px;font-size:12.5px;color:#dbdee1}
+.dc b{color:#fff}
+.dc .sub{color:#b5bac1;margin-top:3px}
+.dc code{display:block;margin-top:8px;padding:9px 10px;border-radius:4px;background:#1e1f22;font-family:Consolas,monospace;font-size:11.5px;word-break:break-all;color:#c9d1d9}
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;place-items:center;z-index:50;backdrop-filter:blur(4px)}
+.modalbg.on{display:grid}
+.modal{width:min(410px,92vw);padding:22px;border-radius:20px;background:linear-gradient(180deg,#11111a,#0a0a0f);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:in .15s ease}
+.modal h3{margin:0 0 6px;font-size:16px}
+.modal p{margin:0 0 18px;color:var(--mut);word-break:break-word}
+.more{display:block;margin:14px auto 0}
+.mt{margin-top:16px}
+@media(max-width:900px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* ---------- login ---------- */
 #login{position:fixed;inset:0;display:none;place-items:center;z-index:30;background:radial-gradient(800px 500px at 50% 30%,rgba(155,107,255,.2),transparent 60%),#06060a}
 .lbox{width:min(390px,92vw);padding:30px 28px;background:linear-gradient(180deg,#11111a,#0a0a0f);border:1px solid var(--line2);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(155,107,255,.12);animation:lbox 7s ease-in-out infinite}
@@ -203,6 +240,7 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
       <button data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Overview</button>
       <button data-p="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Live<span class="badge-n" id="navOnline">0</span></button>
       <button data-p="keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>Keys</button>
+      <button data-p="script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg>Script</button>
       <button data-p="accounts" id="navAcc" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 010 8M22 21c0-3-2-5-4-6"/></svg>Accounts</button>
       <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</button>
     </nav>
@@ -231,6 +269,7 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
         <div class="card"><h2>Players online <span class="cnt">· recent history</span><span class="right cnt" id="chartNow"></span></h2><svg class="chart" id="chart" viewBox="0 0 640 190" preserveAspectRatio="none"></svg></div>
         <div class="card"><h2>Key status</h2><div class="donutwrap"><svg class="donut" id="donut" viewBox="0 0 140 140"></svg><div class="legend" id="legend"></div></div></div>
       </div>
+      <div class="card mb"><h2>Menu script <span class="right cnt"><button class="btn-sm" id="ovGo">Manage →</button></span></h2><div class="row" style="gap:14px"><span class="state off" id="ovState">…</span><span class="mono" id="ovVer">—</span><span class="sub" id="ovSub"></span></div></div>
       <div class="grid g2e">
         <div class="card"><h2><span class="dot"></span>Live now <span class="cnt" id="liveCnt"></span></h2><div class="stack" id="liveMini"></div></div>
         <div class="card"><h2>Recent activity</h2><div class="feed" id="feedMini" style="max-height:340px"></div></div>
@@ -272,8 +311,53 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
         <div class="tabs" id="tabs">
           <button class="tab on" data-f="All">All</button><button class="tab" data-f="Unclaimed">Unclaimed</button>
           <button class="tab" data-f="Claimed">Active</button><button class="tab" data-f="Expired">Expired</button><button class="tab" data-f="Suspended">Suspended</button>
+          <button class="btn-sm" id="cpUn" style="margin-left:auto" title="Copy every unclaimed key">⧉ Copy unclaimed</button>
         </div>
         <div class="tw"><table><thead><tr><th>Key</th><th>Plan</th><th>Status</th><th>User</th><th>Expiry (PHT)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <button class="more" id="more" style="display:none"></button>
+      </div>
+    </section>
+
+    <!-- ===== SCRIPT ===== -->
+    <section class="page" data-page="script">
+      <div class="card mb">
+        <div class="hero">
+          <div><h2 style="margin:0 0 8px">Published script</h2><div class="big mono" id="scVer">—</div></div>
+          <span class="state off" id="scState">Not uploaded</span>
+        </div>
+        <div class="kv">
+          <div><b id="scSize">—</b><span>Size</span></div>
+          <div><b id="scUpd">—</b><span>Last updated</span></div>
+          <div><b id="scClaims">0</b><span>/redeemlua claims</span></div>
+          <div><b id="scLoads">0</b><span>Injections</span></div>
+        </div>
+      </div>
+      <div class="grid g2e mb">
+        <div class="card">
+          <h2>Upload new version</h2>
+          <label class="drop" id="drop"><input type="file" id="scFile" accept=".lua,.txt"><b id="dropT">Drop your .lua here</b><span id="dropS">or click to choose · owner only</span></label>
+          <div class="row" style="margin-top:12px"><button class="btn-pri" id="scUp" disabled>⬆ Publish</button><span class="sub" id="scMsg"></span></div>
+          <div class="sub" style="margin-top:10px">Stored privately on this server and only sent to keys with active access. Everyone gets the new version the next time they inject.</div>
+        </div>
+        <div class="card">
+          <h2>Loader</h2>
+          <label class="lb">One line users run (click to copy)</label>
+          <div class="box click" id="loader" title="Click to copy">—</div>
+          <div class="row" style="margin-top:12px"><button id="ldCopy">Copy</button><button id="ldDl">⬇ Download loader.lua</button></div>
+          <div class="sub" style="margin-top:10px">Reads each user's Macho key at runtime, so this one loader works for everyone.</div>
+        </div>
+      </div>
+      <div class="grid g2e">
+        <div class="card">
+          <h2>/redeemlua · Discord</h2>
+          <div class="stack">
+            <label class="swrow"><span class="sw"><input type="checkbox" id="luaOn"><i></i></span><span>Members can claim the Lua with <b class="mono">/redeemlua</b></span></label>
+            <div><label class="lb">Note shown under the loader (optional)</label><textarea id="luaNote" maxlength="400" placeholder="e.g. Open a ticket if it won't inject."></textarea></div>
+            <div class="row"><button class="btn-pri" id="luaSave">Save</button><span class="sub">Needs an active license on their Discord account.</span></div>
+            <div><label class="lb">What members see</label><div class="dc" id="dcPrev"></div></div>
+          </div>
+        </div>
+        <div class="card"><h2>Recent claims</h2><div class="feed" id="luaFeed" style="max-height:420px"></div></div>
       </div>
     </section>
 
@@ -300,12 +384,6 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
           <input class="full" id="vkey" placeholder="TGP-XXX-XXXX-XXXX or macho key"><button class="full" id="val">Validate</button>
           <div class="box" id="vout" style="display:none"></div></div></div>
       </div>
-      <div class="card mb"><h2>Menu script · loader <span class="right cnt" id="scMeta">—</span></h2>
-        <label class="lb">Give users this one line (click to copy)</label>
-        <div class="box click" id="loader" title="Click to copy" style="margin-bottom:12px">—</div>
-        <div class="sub" style="margin-bottom:12px">The script is stored privately on this server and is only sent to keys with active access. Upload a new version here and everyone gets it the next time they inject — no re-distribution.</div>
-        <div class="row"><input type="file" id="scFile" accept=".lua,.txt" class="grow"><button class="btn-pri" id="scUp">⬆ Upload script</button></div>
-        <div class="sub" id="scMsg" style="margin-top:8px"></div></div>
       <div class="card mb"><h2>Endpoint</h2><div class="box click" id="epurl" title="Click to copy">/keys.json</div>
         <div class="sub" style="margin-top:8px">Live, never cached. Fields: key, machokey, user, expires, license.</div></div>
       <div class="card"><h2>Raw /keys.json</h2><pre id="raw">[]</pre></div>
@@ -323,6 +401,7 @@ pre{margin:0;background:#07070b;border:1px solid var(--line);border-radius:12px;
     <button class="btn-pri full" style="padding:12px" id="lgo">Login</button>
   </div>
 </div>
+<div class="modalbg" id="mbg"><div class="modal"><h3 id="mT"></h3><p id="mP"></p><div class="row" style="justify-content:flex-end"><button id="mNo">Cancel</button><button class="btn-pri" id="mYes">Confirm</button></div></div></div>
 <div id="toasts"></div>
 
 <script>
@@ -330,8 +409,8 @@ const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const NS='http://www.w3.org/2000/svg';
 const sv=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
-let admin=null,role=null,all=[],filter='All',page='overview';
-const TITLES={overview:['Overview','Everything at a glance'],live:['Live','Who is using the menu right now'],keys:['Keys','Generate, add and manage licenses'],accounts:['Accounts','Admin access to this panel'],settings:['Settings','Announcements, maintenance and tools']};
+let admin=null,role=null,all=[],filter='All',page='overview',limit=50,scFile=null,luaDirty=false;
+const TITLES={overview:['Overview','Everything at a glance'],live:['Live','Who is using the menu right now'],keys:['Keys','Generate, add and manage licenses'],accounts:['Accounts','Admin access to this panel'],script:['Script','Publish the Lua and control /redeemlua'],settings:['Settings','Announcements, maintenance and tools']};
 
 /* ---------- helpers ---------- */
 function toast(m,t){const x=el('div','toast '+(t||'ok'),m);$('toasts').append(x);setTimeout(()=>x.remove(),2800)}
@@ -352,6 +431,13 @@ function timeLeft(exp){
   const m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60);
   return d>0?d+'d '+h+'h left':h>0?h+'h '+(m%60)+'m left':(m%60)+'m left';
 }
+
+function ask(title,text,yes){return new Promise(res=>{
+  $('mT').textContent=title;$('mP').textContent=text;$('mYes').textContent=yes||'Confirm';$('mbg').classList.add('on');
+  const kd=e=>{if(e.key==='Escape')done(false)};
+  const done=v=>{$('mbg').classList.remove('on');$('mYes').onclick=$('mNo').onclick=null;document.removeEventListener('keydown',kd);res(v)};
+  document.addEventListener('keydown',kd);$('mYes').onclick=()=>done(true);$('mNo').onclick=()=>done(false);$('mYes').focus()})}
+$('mbg').onclick=e=>{if(e.target===$('mbg'))$('mNo').click()};
 
 /* ---------- navigation ---------- */
 function go(p){
@@ -480,9 +566,10 @@ function renderRows(){
   const q=$('search').value.trim().toLowerCase();
   const list=all.filter(l=>(filter==='All'||l.status===filter)&&(!q||[l.key,l.user,l.machokey,l.plan].join(' ').toLowerCase().includes(q)));
   $('shown').textContent='· '+list.length;
+  $('more').style.display=list.length>limit?'block':'none';$('more').textContent='Show more ('+(list.length-limit)+' left)';
   const tb=$('rows');tb.textContent='';
   if(!list.length){const tr=el('tr'),td=el('td','empty',all.length?'No keys match':'No keys yet — generate one');td.colSpan=6;tr.append(td);tb.append(tr);return}
-  for(const l of list){
+  for(const l of list.slice(0,limit)){
     const tr=el('tr');const k=el('td'),kc=el('div','keycell');kc.append(el('span','mono',l.key));
     const cb=el('button','cp','copy');cb.onclick=()=>copy(l.key,'Key copied');kc.append(cb);k.append(kc);
     tr.append(k,el('td','',l.plan));
@@ -497,7 +584,7 @@ function renderRows(){
       const sp=el('button','btn-sm',l.status==='Suspended'?'Resume':'Suspend');sp.style.marginRight='6px';
       sp.onclick=async()=>{try{await api('/api/suspend',{key:l.key,flag:l.status!=='Suspended'});toast(l.status==='Suspended'?'Resumed':'Suspended');refresh()}catch(x){toast(x.message,'err')}};a.append(sp)}
     const r=el('button','btn-sm btn-danger','Revoke');
-    r.onclick=async()=>{if(!confirm('Revoke '+l.key+'?'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh()}catch(x){toast(x.message,'err')}};
+    r.onclick=async()=>{if(!await ask('Revoke key','Permanently delete '+l.key+'?','Revoke'))return;try{await api('/api/revoke',{key:l.key});toast('Revoked');refresh()}catch(x){toast(x.message,'err')}};
     a.append(r);tr.append(a);tb.append(tr);
   }
 }
@@ -505,7 +592,7 @@ async function loadUsers(){
   try{const list=await api('/api/users');const box=$('ulist');box.textContent='';
     for(const u of list){const r=el('div','u');const n=el('span','',u.name);n.append(el('span','role',u.role));r.append(n);
       if(u.name.toLowerCase()!==admin.toLowerCase()){const x=el('button','btn-sm btn-danger','Remove');
-        x.onclick=async()=>{if(!confirm('Remove '+u.name+'?'))return;try{await api('/api/users/del',{name:u.name});toast('Removed');loadUsers()}catch(e){toast(e.message,'err')}};r.append(x)}
+        x.onclick=async()=>{if(!await ask('Remove admin','Remove '+u.name+' from the panel?','Remove'))return;try{await api('/api/users/del',{name:u.name});toast('Removed');loadUsers()}catch(e){toast(e.message,'err')}};r.append(x)}
       box.append(r)}}catch(e){}
 }
 async function loadCfg(){try{const c=await api('/api/settings');$('cfgAnn').value=c.announcement||'';$('cfgMaint').checked=!!c.maintenance;$('cfgMsg').value=c.maint_msg||''}catch(e){}}
@@ -525,7 +612,7 @@ async function refresh(){
     if(page==='overview')jobs.push(api('/api/history').then(h=>{drawChart(h.points);$('sPeak').textContent='peak: '+(h.points.length?Math.max(...h.points.map(p=>p.n)):0)}).catch(()=>{}));
     if(page==='live')jobs.push(api('/api/diag').then(renderDiag).catch(()=>{}));
     if(page==='accounts'&&role==='owner')jobs.push(loadUsers());
-    if(page==='settings')jobs.push(loadScriptMeta());
+    if(page==='script'||page==='overview')jobs.push(loadScript());
     if(page==='settings')jobs.push(fetch('/keys.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{$('raw').textContent=JSON.stringify(j,null,2)}).catch(()=>{}));
     await Promise.all(jobs);
   }finally{busy=false}
@@ -537,21 +624,59 @@ $('gen').onclick=async()=>{try{const j=await api('/api/generate',{plan:$('plan')
 $('gout').onclick=()=>{const t=$('gout').textContent;if(t!=='—')copy(t,'Keys copied')};
 $('epurl').textContent=location.origin+'/keys.json';
 const LOADER='MachoIsolatedInject(MachoWebRequest("'+location.origin+'/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))';
-$('loader').textContent=LOADER;$('loader').onclick=()=>copy(LOADER,'Loader copied');
-async function loadScriptMeta(){try{const m=await api('/api/script');$('scMeta').textContent=m.has_script?('v'+m.sha+' · '+Math.round(m.size/1024)+' KB · '+m.updated):'not uploaded yet'}catch(e){}}
+$('loader').textContent=LOADER;$('loader').onclick=()=>copy(LOADER,'Loader copied');$('ldCopy').onclick=()=>copy(LOADER,'Loader copied');
+$('ldDl').onclick=()=>{const b=new Blob(['-- Tagapaslang Menu loader\n'+LOADER+'\n'],{type:'text/plain'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='tagapaslang_loader.lua';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
+
+/* ---------- script page ---------- */
+function drawPrev(){
+  const p=$('dcPrev');p.textContent='';
+  p.append(el('b','','📜 Your Lua is ready'),el('div','sub','Paste the loader in your Macho executor. It reads your Macho key by itself.'),el('code','',LOADER));
+  const n=$('luaNote').value.trim();
+  if(n){const d=el('div','',n);d.style.marginTop='8px';p.append(d)}
+  if(!$('luaOn').checked){const d=el('div','','Disabled: members see “Lua delivery is turned off right now.”');d.style.cssText='margin-top:8px;color:#ff7b86';p.append(d)}
+}
+function renderScript(m){
+  const has=!!m.has_script,st=has?'state on':'state off';
+  $('scState').className=st;$('scState').textContent=has?(m.encrypted?'Published · encrypted':'Published · NOT encrypted'):'Not uploaded';
+  $('ovState').className=st;$('ovState').textContent=has?'Published':'Not uploaded';
+  $('scVer').textContent=$('ovVer').textContent=has?'v'+m.sha:'—';
+  $('scSize').textContent=has?(m.size/1024).toFixed(1)+' KB':'—';
+  $('scUpd').textContent=has?m.updated+' PHT':'—';
+  $('scClaims').textContent=m.claims;$('scLoads').textContent=m.loads;
+  $('ovSub').textContent=has?(m.claims+' /redeemlua claim'+(m.claims===1?'':'s')+' · '+m.loads+' injection'+(m.loads===1?'':'s')+' · '+(m.lua_enabled?'/redeemlua on':'/redeemlua off')):'Upload the Lua so members can get it';
+  if(!luaDirty){$('luaOn').checked=!!m.lua_enabled;$('luaNote').value=m.lua_note||'';drawPrev()}
+  const f=$('luaFeed');f.textContent='';
+  if(!m.recent.length)f.append(el('div','empty','No one has claimed the Lua yet'));
+  m.recent.forEach(c=>{const r=el('div','ev');r.append(el('span','t',ago(c.ts)));const x=el('span');x.append(el('b','',c.user),' claimed the Lua · '+c.plan);r.append(x);f.append(r)});
+}
+async function loadScript(){try{renderScript(await api('/api/script'))}catch(e){}}
+function pick(f){
+  if(!f)return;scFile=f;$('dropT').textContent=f.name;$('dropS').textContent=(f.size/1024).toFixed(1)+' KB · ready to publish';
+  $('scUp').disabled=role!=='owner';$('scMsg').textContent=role==='owner'?'':'Only the owner can publish';
+}
+$('scFile').onchange=e=>pick(e.target.files[0]);
+['dragenter','dragover'].forEach(v=>$('drop').addEventListener(v,e=>{e.preventDefault();$('drop').classList.add('over')}));
+['dragleave','drop'].forEach(v=>$('drop').addEventListener(v,e=>{e.preventDefault();$('drop').classList.remove('over')}));
+$('drop').addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
 $('scUp').onclick=async()=>{
-  const f=$('scFile').files[0];if(!f){toast('Choose the .lua file first','err');return}
-  if(role!=='owner'){toast('Only the owner can upload','err');return}
-  $('scMsg').textContent='Uploading '+Math.round(f.size/1024)+' KB…';
-  try{const code=await f.text();
-    const r=await fetch('/api/script',{method:'POST',headers:{'Content-Type':'text/plain'},body:code});
-    const j=await r.json();if(!r.ok)throw new Error(j.error||r.statusText);
-    $('scMsg').textContent='Published v'+j.sha+' ('+Math.round(j.size/1024)+' KB)';toast('Script published ✓');loadScriptMeta()}
-  catch(e){$('scMsg').textContent='';toast(e.message,'err')}
-};$('epurl').onclick=()=>copy(location.origin+'/keys.json','URL copied');
+  if(!scFile||role!=='owner')return;
+  if(!await ask('Publish script','Replace the live script with '+scFile.name+' ('+(scFile.size/1024).toFixed(1)+' KB)? Everyone gets it on their next inject.','Publish'))return;
+  $('scUp').disabled=true;$('scMsg').textContent='Uploading…';
+  try{const r=await fetch('/api/script',{method:'POST',headers:{'Content-Type':'text/plain'},body:await scFile.text()});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);
+    toast('Script published ✓');scFile=null;$('scFile').value='';$('dropT').textContent='Drop your .lua here';$('dropS').textContent='or click to choose · owner only';$('scMsg').textContent='';loadScript()}
+  catch(e){$('scMsg').textContent='';toast(e.message,'err');$('scUp').disabled=false}
+};
+$('luaOn').onchange=$('luaNote').oninput=()=>{luaDirty=true;drawPrev()};
+$('luaSave').onclick=async()=>{try{await api('/api/settings',{lua_enabled:$('luaOn').checked,lua_note:$('luaNote').value});luaDirty=false;toast('/redeemlua saved');loadScript()}catch(e){toast(e.message,'err')}};
+$('ovGo').onclick=()=>go('script');
 $('auGo').onclick=async()=>{try{const j=await api('/api/adduser',{user:$('auName').value,machokey:$('auKey').value,months:+$('auMonths').value,admin:$('auAdmin').value==='1'});toast('Added '+j.license.user+' · '+j.license.plan);$('auName').value=$('auKey').value='';refresh()}catch(e){toast(e.message,'err')}};
-$('search').oninput=renderRows;
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));renderRows()};
+$('search').oninput=()=>{limit=50;renderRows()};
+$('more').onclick=()=>{limit+=50;renderRows()};
+$('cpUn').onclick=()=>{const k=all.filter(l=>l.status==='Unclaimed').map(l=>l.key);if(!k.length){toast('No unclaimed keys','err');return}copy(k.join('\n'),k.length+' key(s) copied')};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;filter=b.dataset.f;limit=50;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));renderRows()};
 $('val').onclick=async()=>{const k=$('vkey').value.trim();if(!k)return;
   const j=await (await fetch('/api/validate?key='+encodeURIComponent(k),{cache:'no-store'})).json();const o=$('vout');o.style.display='block';
   o.textContent=j.status==='Not found'?'✖ Not found':((j.valid?'✔ Valid':'✖ '+j.status)+'\nPlan: '+j.plan+'\nUser: '+(j.user||'—')+'\nExpires: '+(j.expires||'—'))};

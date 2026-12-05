@@ -9,6 +9,7 @@ Endpoints
 
 Discord slash commands
   /redeem license machokey   - user redeems a license key
+  /redeemlua [license machokey] - (bot.py) user gets the Lua loader; needs an active license
   /genkey days amount        - admin: make keys (days = 0 -> lifetime)
   /revoke key                - admin: revoke a license
   /keyinfo key               - admin: look up a license
@@ -28,6 +29,7 @@ from pathlib import Path
 
 import aiohttp
 from aiohttp import web
+from cryptography.fernet import Fernet, InvalidToken
 
 import discord
 from discord import app_commands
@@ -50,6 +52,11 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", BASE / "data"))
 PORT = int(os.environ.get("PORT", "8080"))
 
 PLANS = {"1": 1, "3": 3, "7": 7, "15": 15, "30": 30, "lifetime": 0}
+
+# The Lua is stored encrypted (Fernet = AES-128-CBC + HMAC-SHA256) on disk and in the GitHub backup.
+# SCRIPT_KEY is any long secret; losing it makes stored scripts unreadable (just re-upload).
+SCRIPT_KEY = os.environ.get("SCRIPT_KEY", "").strip()
+_FERNET = Fernet(base64.urlsafe_b64encode(hashlib.sha256(("tgp-script|" + SCRIPT_KEY).encode()).digest())) if SCRIPT_KEY else None
 
 
 def now():
@@ -90,7 +97,9 @@ class Store:
         self.licenses = []
         self.imports = []
         self.users = {}
-        self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later."}
+        self.settings = {"announcement": "", "maintenance": False, "maint_msg": "Menu is under maintenance. Try again later.",
+                         "lua_enabled": True, "lua_note": ""}
+        self.lua_log = deque(maxlen=40)    # recent /redeemlua deliveries (memory only; per-license counters persist)
         self.activity = deque(maxlen=400)  # recent feature events (memory only)
         self.featcount = {}
         self.hist = deque(maxlen=480)      # (ts, online) every 30s
@@ -129,31 +138,62 @@ class Store:
         tmp.write_text(self.dump(), "utf-8")
         os.replace(tmp, self._file())
 
+    @staticmethod
+    def _seal(code):
+        return _FERNET.encrypt(code.encode("utf-8")).decode() if _FERNET else code
+
+    @staticmethod
+    def _unseal(blob):
+        """Fernet token -> Lua text. Anything that is not a token is legacy plaintext (migrated on next save)."""
+        if blob.startswith("gAAAA"):
+            if not _FERNET:
+                raise RuntimeError("script is encrypted but SCRIPT_KEY is not set")
+            return _FERNET.decrypt(blob.encode()).decode("utf-8")
+        return blob
+
     async def load_script(self):
-        f = DATA_DIR / "script.lua"
-        try:
-            if f.exists():
-                self.script = f.read_text("utf-8")
+        enc, plain = DATA_DIR / "script.lua.enc", DATA_DIR / "script.lua"
+        for f in (enc, plain):
+            try:
+                if f.exists():
+                    self.script = self._unseal(f.read_text("utf-8"))
+                    if f is plain and _FERNET:  # migrate old plaintext copy to encrypted-at-rest
+                        enc.write_text(self._seal(self.script), "utf-8")
+                        plain.unlink()
+                        self.script_dirty = True
+                        print("[script] migrated plaintext script to encrypted storage")
+                    return
+            except (InvalidToken, RuntimeError) as e:
+                print(f"[script] cannot decrypt {f.name} ({e}); check SCRIPT_KEY or re-upload")
                 return
-        except Exception as e:
-            print("[script] local read failed", e)
+            except Exception as e:
+                print("[script] local read failed", e)
         if GH_TOKEN and GH_DATA_REPO:
-            status, body = await self.gh_get(GH_DATA_REPO, "lua/tagapaslang.lua")
-            if status == 200:
-                self.script = body
+            for path in ("lua/tagapaslang.lua.enc", "lua/tagapaslang.lua"):
+                status, body = await self.gh_get(GH_DATA_REPO, path)
+                if status != 200:
+                    continue
+                try:
+                    self.script = self._unseal(body.strip())
+                except (InvalidToken, RuntimeError) as e:
+                    print(f"[script] backup {path} not readable ({e})")
+                    return
                 try:
                     DATA_DIR.mkdir(parents=True, exist_ok=True)
-                    f.write_text(body, "utf-8")
+                    (enc if _FERNET else plain).write_text(self._seal(self.script), "utf-8")
                 except Exception:
                     pass
-                print(f"[script] restored from backup ({len(body)} bytes)")
+                print(f"[script] restored from backup ({len(self.script)} bytes)")
+                return
 
     def set_script(self, code):
         self.script = code
         self.script_meta = {"sha": hashlib.sha256(code.encode()).hexdigest()[:12], "size": len(code.encode()),
                             "updated": fmt_exp(now())}
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        (DATA_DIR / "script.lua").write_text(code, "utf-8")
+        (DATA_DIR / ("script.lua.enc" if _FERNET else "script.lua")).write_text(self._seal(code), "utf-8")
+        if _FERNET:
+            (DATA_DIR / "script.lua").unlink(missing_ok=True)
         self.script_dirty = True
         self.changed()
 
@@ -246,7 +286,8 @@ class Store:
                 if GH_DATA_REPO:
                     await self.gh_put(GH_DATA_REPO, "db.json", self.dump())
                     if self.script_dirty and self.script:
-                        await self.gh_put(GH_DATA_REPO, "lua/tagapaslang.lua", self.script)
+                        await self.gh_put(GH_DATA_REPO, "lua/tagapaslang.lua.enc" if _FERNET else "lua/tagapaslang.lua",
+                                          self._seal(self.script))
                         self.script_dirty = False
             except Exception as e:
                 print("[gh] sync error", e)
@@ -453,6 +494,28 @@ class Store:
     def by_discord(self, discord_id):
         return [l for l in self.licenses if l.get("discord_id") == str(discord_id) and l["status"] == "claimed"]
 
+    def claim_lua(self, discord_id, user):
+        """/redeemlua: only a Discord account that owns an active license gets the loader."""
+        if not self.settings.get("lua_enabled", True):
+            return None, "Lua delivery is turned off right now. Try again later."
+        held = self.by_discord(discord_id)
+        active = [l for l in held if self.status(l) == "Claimed"]
+        if not active:
+            if held:
+                return None, "Your license is expired or suspended."
+            return None, "No active license on this Discord account. Use /redeem first."
+        if not self.script:
+            return None, "The Lua isn't published yet. Try again later."
+        lic = active[-1]
+        lic["lua_claims"] = lic.get("lua_claims", 0) + 1
+        lic["lua_last"] = fmt_exp(now())
+        self.lua_log.append({"ts": int(time.time()), "user": lic["user"] or user or "?", "plan": lic["plan"]})
+        self.changed()
+        return lic, None
+
+    def lua_claims_total(self):
+        return sum(int(l.get("lua_claims", 0)) for l in self.licenses)
+
     def reset_machokey(self, discord_id, newkey):
         mine = self.by_discord(discord_id)
         mine = [l for l in mine if self.status(l) in ("Claimed", "Suspended")]
@@ -529,6 +592,7 @@ def need_admin(req):
 
 NOCACHE = {"Cache-Control": "no-store, max-age=0", "Access-Control-Allow-Origin": "*"}
 fails = {}  # ip -> (count, first_ts) simple brute-force guard
+raw_hits = {}  # macho key -> recent /raw fetch timestamps
 
 
 # --------------------------------------------------------------------------- http
@@ -590,6 +654,11 @@ async def raw_script(req):
     """Loader endpoint: MachoIsolatedInject(MachoWebRequest(URL?key=..)). Only active keys receive the script."""
     key = req.query.get("key", "").strip()[:64]
     h = store.holder(key) if key else None
+    if h and h[3]:  # per-key throttle against scraping: 12 fetches / minute
+        q = raw_hits.setdefault(key, deque(maxlen=12))
+        if len(q) == 12 and time.time() - q[0] < 60:
+            return lua_msg("Too many loads. Wait a minute and try again.")
+        q.append(time.time())
     if not h or not h[3]:
         return lua_msg("Key not authorized - get a license first." if not h else "Your key expired or is suspended.")
     if not store.script:
@@ -600,9 +669,25 @@ async def raw_script(req):
     return resp
 
 
+def public_origin(req):
+    base = os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+    if base:
+        return base.rstrip("/")
+    return f"{req.headers.get('X-Forwarded-Proto', req.scheme)}://{req.host}"
+
+
+def loader_line(req):
+    """Same one-liner the dashboard shows; the Macho key is read at runtime so one loader fits everyone."""
+    return f'MachoIsolatedInject(MachoWebRequest("{public_origin(req)}/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))'
+
+
 async def script_get(req):
     need_admin(req)
-    return web.json_response({**store.script_meta, "has_script": bool(store.script)}, headers=NOCACHE)
+    return web.json_response({**store.script_meta, "has_script": bool(store.script),
+                              "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET),
+                              "lua_note": store.settings.get("lua_note", ""),
+                              "claims": store.lua_claims_total(), "loads": len(store.loads),
+                              "recent": list(store.lua_log)[::-1][:12]}, headers=NOCACHE)
 
 
 async def script_put(req):
@@ -655,6 +740,13 @@ async def bot_api(req):
         elif act == "keyinfo":
             l = store.find(S("key"))
             return web.json_response({"license": lic_view(l)} if l else {"error": "Key not found."})
+        elif act == "lua":
+            lic, err = store.claim_lua(S("discord_id"), S("user", 32))
+            if err:
+                return web.json_response({"error": err})
+            return web.json_response({"license": lic_view(lic), "loader": loader_line(req),
+                                      "note": store.settings.get("lua_note", ""),
+                                      "sha": store.script_meta.get("sha", ""), "size": store.script_meta.get("size", 0)})
         elif act == "mykey":
             return web.json_response({"licenses": [lic_view(l) for l in store.by_discord(S("discord_id"))]})
         elif act == "resetkey":
@@ -713,10 +805,16 @@ async def settings_set(req):
     need_admin(req)
     d = await req.json()
     async with store.lock:
-        store.settings["announcement"] = str(d.get("announcement", ""))[:300]
-        store.settings["maintenance"] = bool(d.get("maintenance"))
+        if "announcement" in d:
+            store.settings["announcement"] = str(d["announcement"])[:300]
+        if "maintenance" in d:
+            store.settings["maintenance"] = bool(d["maintenance"])
         if str(d.get("maint_msg", "")).strip():
             store.settings["maint_msg"] = str(d["maint_msg"])[:200]
+        if "lua_enabled" in d:
+            store.settings["lua_enabled"] = bool(d["lua_enabled"])
+        if "lua_note" in d:
+            store.settings["lua_note"] = str(d["lua_note"]).strip()[:400]
         store.changed()
     return web.json_response({"ok": True, **store.settings}, headers=NOCACHE)
 
@@ -992,6 +1090,8 @@ async def on_startup(app):
         print("[bot] DISCORD_TOKEN not set - bot disabled")
     if not ADMIN_PASSWORD:
         print("[warn] ADMIN_PASSWORD not set - owner login disabled")
+    if not SCRIPT_KEY:
+        print("[warn] SCRIPT_KEY not set - the Lua is stored as plain text. Set it on Render to encrypt it at rest.")
 
 
 async def on_cleanup(app):

@@ -9,6 +9,7 @@ Env (bot.env or real env vars):
   LOG_CHANNEL_ID    optional  channel that receives a log of redeems / generated keys / revokes
   CUSTOMER_ROLE_ID  optional  role given automatically after a successful /redeem
 """
+import io
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -132,21 +133,56 @@ async def on_error(i: discord.Interaction, e: app_commands.AppCommandError):
 
 
 # --------------------------------------------------------------------------- redeem (shared by command + modal)
-async def do_redeem(i, license, machokey):
-    await i.response.defer(ephemeral=True)
+async def redeem_core(i, license, machokey):
+    """Redeem + role + log. Returns (license, None) or (None, error text). Caller must have deferred."""
     r = await call("redeem", license=license, machokey=machokey, user=i.user.name, discord_id=str(i.user.id))
     if "error" in r:
-        return await i.followup.send(embed=err(r["error"]), ephemeral=True)
+        return None, r["error"]
     l = r["license"]
-    e = lic_embed(l, "✅ Key redeemed")
-    e.description = "Your key is active right away — enjoy the menu!"
-    await i.followup.send(embed=e, ephemeral=True)
     if ROLE_ID and getattr(i, "guild", None):
         try:
             await i.user.add_roles(discord.Object(id=int(ROLE_ID)), reason="Redeemed license")
         except Exception as ex:
             print("[role]", ex)
     await log(emb("🎟️ Key redeemed", f"{i.user.mention} redeemed `{l['key']}` · {l['plan']}", GREEN))
+    return l, None
+
+
+async def do_redeem(i, license, machokey):
+    await i.response.defer(ephemeral=True)
+    l, problem = await redeem_core(i, license, machokey)
+    if problem:
+        return await i.followup.send(embed=err(problem), ephemeral=True)
+    e = lic_embed(l, "✅ Key redeemed")
+    e.description = "Your key is active right away — enjoy the menu!\nNext: **/redeemlua** to get the Lua loader."
+    await i.followup.send(embed=e, ephemeral=True)
+
+
+# --------------------------------------------------------------------------- redeemlua
+async def send_lua(i):
+    """/redeemlua and the panel's Get Lua button. Only Discord accounts that already redeemed an active key get the loader."""
+    await i.response.defer(ephemeral=True)
+    r = await call("lua", discord_id=str(i.user.id), user=i.user.name)
+    if "error" in r:
+        return await i.followup.send(embed=err(r["error"] + "\nNo key yet? Redeem one with **/redeem** first."), ephemeral=True)
+    l, loader = r["license"], r["loader"]
+    e = emb("📜 Your Lua is ready", None, GREEN, [
+        ("🔑 Your redeemed key", f"`{l['key']}`", False),
+        ("1 · Copy the loader", f"```lua\n{loader}\n```", False),
+        ("2 · Run it", "Paste it in your Macho executor (or run the attached file). It reads your Macho key by itself — nothing to edit.", False),
+        ("Plan", l["plan"], True), ("Expires", exp_text(l), True),
+        ("Script", f"v{r['sha']} · {r['size'] / 1024:.0f} KB" if r.get("sha") else "—", True)])
+    if r.get("note"):
+        e.add_field(name="📢 Note", value=r["note"][:1000], inline=False)
+    body = "-- Tagapaslang Menu loader\n-- Run in your Macho executor. Your key is read automatically.\n" + loader + "\n"
+    f = discord.File(io.BytesIO(body.encode("utf-8")), filename="tagapaslang_loader.lua")
+    await i.followup.send(embed=e, file=f, ephemeral=True)
+    await log(emb("📜 Lua claimed", f"{i.user.mention} · `{l['key']}` · {l['plan']}", PURPLE))
+
+
+@tree.command(name="redeemlua", description="Get your menu Lua loader (only for members with a redeemed key)")
+async def redeemlua(i: discord.Interaction):
+    await send_lua(i)
 
 
 class RedeemModal(discord.ui.Modal, title="Redeem License"):
@@ -164,6 +200,10 @@ class PanelView(discord.ui.View):
     @discord.ui.button(label="Redeem Key", emoji="🔑", style=discord.ButtonStyle.primary, custom_id="tgp:redeem")
     async def redeem_btn(self, i: discord.Interaction, b: discord.ui.Button):
         await i.response.send_modal(RedeemModal())
+
+    @discord.ui.button(label="Get Lua", emoji="📜", style=discord.ButtonStyle.success, custom_id="tgp:lua")
+    async def lua_btn(self, i: discord.Interaction, b: discord.ui.Button):
+        await send_lua(i)
 
     @discord.ui.button(label="My Key", emoji="📋", style=discord.ButtonStyle.secondary, custom_id="tgp:mykey")
     async def mykey_btn(self, i: discord.Interaction, b: discord.ui.Button):
@@ -235,7 +275,7 @@ async def status(i: discord.Interaction):
 @tree.command(name="help", description="How to get and use the menu")
 async def help_cmd(i: discord.Interaction):
     e = emb("📖 Tagapaslang Menu — Help", "ADVANCE LUA MENU", PURPLE, [
-        ("Members", "`/redeem` redeem a key\n`/mykey` see plan & time left\n`/resetkey` change Macho key (1× / 7 days)\n`/status` server & menu status", False),
+        ("Members", "`/redeem` redeem a key\n`/redeemlua` get the Lua loader\n`/mykey` see plan & time left\n`/resetkey` change Macho key (1× / 7 days)\n`/status` server & menu status", False),
         ("Admins", "`/genkey` `/adduser` `/extend` `/suspend` `/unsuspend` `/revoke` `/keyinfo`\n"
                    "`/keys` `/stats` `/online` `/activity` `/announce` `/maintenance` `/panel`", False)])
     await reply(i, e)
@@ -450,9 +490,10 @@ async def panel(i: discord.Interaction):
             "**🚀 Get started**\n"
             "> **1.** Get a license key\n"
             "> **2.** Press **Redeem Key** and enter your key + your Macho key\n"
-            "> **3.** Load the menu — you're in, instantly."),
+            "> **3.** Press **Get Lua** (or use **/redeemlua**) and run the loader — you're in, instantly."),
         color=PURPLE)
     e.add_field(name="🔑  Redeem Key", value="Activate your license in seconds.", inline=True)
+    e.add_field(name="📜  Get Lua", value="Your loader, always the latest version.", inline=True)
     e.add_field(name="📋  My Key", value="Plan, status and time left.", inline=True)
     e.add_field(name="📡  Status", value="Server status and announcements.", inline=True)
     e.add_field(name="\u200b", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)

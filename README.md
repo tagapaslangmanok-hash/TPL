@@ -10,6 +10,7 @@ Discord bot + live license API + admin panel (single Python service).
 | GH_DATA_REPO | private repo for DB backup (`tagapaslangmanok-hash/amn-license-data`) |
 | GUILD_ID | optional, your server id -> slash commands appear instantly |
 | ADMIN_IDS | optional, extra Discord user ids allowed to use admin commands |
+| SCRIPT_KEY | long secret; the uploaded Lua is stored AES-encrypted (Fernet) on disk + in the GitHub backup. Keep it: without it a stored script can't be read (re-upload) |
 
 ## Commands
 `/redeem license machokey` · `/genkey days amount` (0 = lifetime) · `/revoke key` · `/keyinfo key`
