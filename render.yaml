@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: amn-license
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GH_TOKEN
+        sync: false
+      - key: GH_DATA_REPO
+        value: tagapaslangmanok-hash/amn-license-data
+      - key: SESSION_SECRET
+        generateValue: true
