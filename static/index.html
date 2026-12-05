@@ -456,7 +456,7 @@ function renderDiag(d){
   const loaded=d.config_hits>0?('Menu loaded '+d.config_hits+'× (last '+(d.config_ago<60?d.config_ago+'s':fmtDur(d.config_ago))+' ago)'):'No menu has loaded the new script yet';
   if(d.pings_ok>0&&d.last_ping_ago!==null&&d.last_ping_ago<=120){cls='ok';t='Receiving heartbeats';s='Last one '+d.last_ping_ago+'s ago · '+d.pings_ok+' received · '+loaded}
   else if(d.pings_ok>0){cls='warn';t='Last heartbeat '+fmtDur(d.last_ping_ago)+' ago';s='Nobody is connected right now · '+d.pings_ok+' received in total · '+loaded}
-  else if(d.config_hits===0&&d.ping_any===0){cls='warn';t='Nothing has reached the server yet';s='Nobody has loaded the updated tagapaslang menu.lua (Downloads\lua version). Old copies cannot report to this panel.'}
+  else if(d.config_hits===0&&d.ping_any===0){cls='warn';t='Nothing has reached the server yet';s='Nobody has loaded the updated tagapaslang menu.lua (the one in Downloads/lua). Old copies cannot report to this panel.'}
   else if(d.config_hits>0&&d.ping_any===0){cls='warn';t='Menu loaded but the heartbeat never started';s=loaded+'. The heartbeat thread is not running in your executor.'}
   else{cls='warn';t='Pings are arriving but being rejected';s=loaded+' · '+d.ping_any+' ping(s) received'}
   box.className='diag '+cls;dot.className='dot'+(cls==='ok'?'':' idle');$('diagT').textContent=t;
