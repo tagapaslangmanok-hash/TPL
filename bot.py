@@ -237,7 +237,7 @@ async def help_cmd(i: discord.Interaction):
     e = emb("📖 Tagapaslang Menu — Help", "ADVANCE LUA MENU", PURPLE, [
         ("Members", "`/redeem` redeem a key\n`/mykey` see plan & time left\n`/resetkey` change Macho key (1× / 7 days)\n`/status` server & menu status", False),
         ("Admins", "`/genkey` `/adduser` `/extend` `/suspend` `/unsuspend` `/revoke` `/keyinfo`\n"
-                   "`/keys` `/stats` `/online` `/announce` `/maintenance` `/panel`", False)])
+                   "`/keys` `/stats` `/online` `/activity` `/announce` `/maintenance` `/panel`", False)])
     await reply(i, e)
 
 
@@ -398,6 +398,20 @@ async def online(i: discord.Interaction):
         return await i.followup.send(embed=emb("👥 Online", "Walang gumagamit ng menu ngayon."), ephemeral=True)
     lines = [f"🟢 **{u['user']}**" + (f" · {u['ingame']}" if u["ingame"] else "") + f" · {u['plan']} · {dur(u['session'])}" for u in on]
     await i.followup.send(embed=emb(f"👥 Online now ({len(on)})", "\n".join(lines), GREEN), ephemeral=True)
+
+
+@tree.command(name="activity", description="(Admin) Recent things users did in the menu + top features")
+@admin()
+async def activity(i: discord.Interaction):
+    await i.response.defer(ephemeral=True)
+    r = await call("activity", limit=15)
+    if "error" in r:
+        return await i.followup.send(embed=err(r["error"]), ephemeral=True)
+    verb = {"on": "enabled", "off": "disabled", "use": "used"}
+    feed = [f"<t:{e['ts']}:R> **{e['user']}** {verb.get(e['state'], 'used')} `{e['label']}`" for e in r["feed"]] or ["Wala pang activity."]
+    top = [f"`{t['label']}` — {t['count']}×" for t in r["top"][:8]] or ["—"]
+    await i.followup.send(embed=emb("📈 Menu activity", None, PURPLE, [
+        ("Recent", "\n".join(feed), False), ("Top features", "\n".join(top), False)]), ephemeral=True)
 
 
 @tree.command(name="announce", description="(Admin) Set the announcement shown in the menu on load (empty = clear)")
