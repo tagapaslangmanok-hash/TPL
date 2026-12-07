@@ -380,7 +380,8 @@ class Store:
         if not p:
             p = self.presence[machokey] = {"first": t, "name": "", "ts": t, "features": {}}
         p["ts"] = t
-        p["name"] = ingame[:40]
+        if ingame:
+            p["name"] = ingame[:40]
         return True
 
     def record_events(self, machokey, raw):
@@ -809,6 +810,7 @@ async def raw_script(req):
     else:
         return lua_msg("Your loader is outdated. Run /redeemlua in Discord to get the new one.")
     store.loads.append({"user": h[0], "ts": time.time()})
+    store.ping(key, "")  # show the user online the moment the script loads; the menu heartbeat keeps it live
     resp = web.Response(text=body, content_type="text/plain", charset="utf-8", headers={"Cache-Control": "no-store"})
     resp.enable_compression()
     return resp
