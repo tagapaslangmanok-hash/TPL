@@ -782,6 +782,34 @@ MachoIsolatedInject(code)
 """
 
 
+# A SELF-DECRYPTING program, built per request with the ciphertext embedded, so the client loader
+# can be a single line: MachoIsolatedInject(MachoWebRequest(URL?key=..MachoAuthenticationKey())).
+# The HTTPS response is still only ciphertext wrapped in a decrypt stub — never the readable menu.
+# It decrypts in-game with the key, then runs the menu via loadstring/load (or nested inject).
+SELF_LOADER = """local K=MachoAuthenticationKey()
+local n,d="@N@","@D@"
+local function X(a,b) local r,p=0,1 for _=1,8 do if a%2~=b%2 then r=r+p end a=(a-a%2)/2 b=(b-b%2)/2 p=p*2 end return r end
+local S,kb,j={},{(K..":"..n):byte(1,-1)},0
+for i=0,255 do S[i]=i end
+for i=0,255 do j=(j+S[i]+kb[i%#kb+1])%256 S[i],S[j]=S[j],S[i] end
+local o,c,i={},0,0 j=0
+for p=1,#d,2 do i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i] c=c+1 o[c]=string.char(X(tonumber(d:sub(p,p+1),16),S[(S[i]+S[j])%256])) end
+local code=table.concat(o)
+if code:sub(1,7)~="-- TGP\\n" then return print("[Tagapaslang] decrypt failed - key not valid here") end
+local run=loadstring or load
+if run then local f=run(code) if f then return f() end end
+if MachoIsolatedInject then return MachoIsolatedInject(code) end
+print("[Tagapaslang] cannot run menu (executor has no loadstring/load/inject)")
+"""
+
+
+def self_running(key, code):
+    """Wrap the encrypted menu in a one-shot self-decrypting Lua program bound to this Macho key."""
+    nonce = secrets.token_hex(8)
+    hexd = rc4_hex((key + ":" + nonce).encode(), (PLAIN_MARK + code).encode("utf-8"))
+    return SELF_LOADER.replace("@N@", nonce).replace("@D@", hexd)
+
+
 # --------------------------------------------------------------------------- security log -> #logs (Discord webhook)
 SECLOG_WEBHOOK = os.environ.get("SECLOG_WEBHOOK", "").strip()  # Discord webhook URL for your private #logs channel
 _geo_cache = {}   # ip -> (geo dict, ts)
@@ -951,11 +979,17 @@ async def raw_script(req):
         return lua_msg("Script is not published yet. Try again later.")
     # SECURITY: the HTTPS response is ALWAYS wire-encrypted and bound to this Macho key — never
     # plaintext, even for a license holder who opens the URL directly. Opening /raw in a browser or
-    # curl yields only ciphertext (TGPENC1:...), not readable Lua. Only the in-game decrypting loader
-    # (LOADER_LUA, which reads the key at runtime) can turn it back into code and inject it.
-    # (A determined key holder can still run that same decrypt; that is unavoidable for client-side
-    #  code — this kills casual copy-paste theft and makes every attempt traceable in #logs.)
-    body = await asyncio.get_running_loop().run_in_executor(None, seal_for, key, store.script)
+    # curl yields only ciphertext, not readable Lua.
+    #   default (one-liner loader): a self-decrypting program with the ciphertext embedded, which
+    #     decrypts in-game with the key and runs the menu.
+    #   v=2 (longer loader): the raw TGPENC1 blob, which that loader decrypts itself.
+    # (A determined key holder can still run the same decrypt; unavoidable for client-side code —
+    #  this kills casual copy-paste theft and makes every attempt traceable in #logs.)
+    loop = asyncio.get_running_loop()
+    if req.query.get("v") == "2":
+        body = await loop.run_in_executor(None, seal_for, key, store.script)
+    else:
+        body = await loop.run_in_executor(None, self_running, key, store.script)
     store.loads.append({"user": h[0], "ts": time.time()})
     store.ping(key, "")  # show the user online the moment the script loads; the menu heartbeat keeps it live
     asyncio.create_task(seclog_menu_open(req.app, client_ip(req), h[0], h[1], key))  # -> #logs: name, IP, location
@@ -972,11 +1006,11 @@ def public_origin(req):
 
 
 def loader_line(req):
-    """Always the wire-encrypted decrypting loader. The server only ever returns ciphertext, so the
-    raw HTTPS response is never readable Lua; this loader reads the Macho key at runtime, decrypts
-    in-game and injects. The old plaintext one-liner is retired for security (it exposed the source
-    to anyone who opened the URL with a valid key)."""
-    return LOADER_LUA.replace("@URL@", public_origin(req))
+    """The short one-liner. It is still wire-encrypted: /raw returns a self-decrypting program
+    (ciphertext embedded), never plaintext, so opening the URL shows only ciphertext. The key is
+    read at runtime. (The longer LOADER_LUA via ?v=2 is the fallback for an executor without
+    loadstring/load.)"""
+    return f'MachoIsolatedInject(MachoWebRequest("{public_origin(req)}/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))'
 
 
 def script_info(req):
