@@ -196,19 +196,23 @@ class PanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Redeem Key", emoji="🔑", style=discord.ButtonStyle.primary, custom_id="tgp:redeem")
+    @discord.ui.button(label="Redeem Key", style=discord.ButtonStyle.primary, custom_id="tgp:redeem")
     async def redeem_btn(self, i: discord.Interaction, b: discord.ui.Button):
         await i.response.send_modal(RedeemModal())
 
-    @discord.ui.button(label="Get Lua", emoji="📜", style=discord.ButtonStyle.success, custom_id="tgp:lua")
+    @discord.ui.button(label="Get Lua", style=discord.ButtonStyle.success, custom_id="tgp:lua")
     async def lua_btn(self, i: discord.Interaction, b: discord.ui.Button):
         await send_lua(i)
 
-    @discord.ui.button(label="My Key", emoji="📋", style=discord.ButtonStyle.secondary, custom_id="tgp:mykey")
+    @discord.ui.button(label="My Key", style=discord.ButtonStyle.secondary, custom_id="tgp:mykey")
     async def mykey_btn(self, i: discord.Interaction, b: discord.ui.Button):
         await send_mykey(i)
 
-    @discord.ui.button(label="Status", emoji="📡", style=discord.ButtonStyle.secondary, custom_id="tgp:status")
+    @discord.ui.button(label="Reset Macho", style=discord.ButtonStyle.secondary, custom_id="tgp:reset")
+    async def reset_btn(self, i: discord.Interaction, b: discord.ui.Button):
+        await i.response.send_modal(ResetModal())
+
+    @discord.ui.button(label="Status", style=discord.ButtonStyle.secondary, custom_id="tgp:status")
     async def status_btn(self, i: discord.Interaction, b: discord.ui.Button):
         await send_status(i)
 
@@ -255,15 +259,26 @@ async def mykey(i: discord.Interaction):
     await send_mykey(i)
 
 
-@tree.command(name="resetkey", description="Change the Macho key linked to your license (once every 7 days)")
-@app_commands.describe(machokey="Your NEW Macho authentication key")
-async def resetkey(i: discord.Interaction, machokey: str):
+async def do_reset(i, machokey):
     await i.response.defer(ephemeral=True)
     r = await call("resetkey", discord_id=str(i.user.id), machokey=machokey)
     if "error" in r:
         return await i.followup.send(embed=err(r["error"]), ephemeral=True)
     await i.followup.send(embed=lic_embed(r["license"], "🔁 Macho key updated"), ephemeral=True)
     await log(emb("🔁 Macho key reset", f"{i.user.mention} changed key on `{r['license']['key']}`", AMBER))
+
+
+class ResetModal(discord.ui.Modal, title="Reset Macho Key"):
+    machokey = discord.ui.TextInput(label="Your NEW Macho authentication key", placeholder="Paste the new key", max_length=64)
+
+    async def on_submit(self, i: discord.Interaction):
+        await do_reset(i, str(self.machokey))
+
+
+@tree.command(name="resetkey", description="Change the Macho key linked to your license (once every 7 days)")
+@app_commands.describe(machokey="Your NEW Macho authentication key")
+async def resetkey(i: discord.Interaction, machokey: str):
+    await do_reset(i, machokey)
 
 
 @tree.command(name="status", description="Check if the menu / auth server is online")
@@ -478,29 +493,43 @@ async def maintenance(i: discord.Interaction, on: bool, message: str = ""):
     await log(emb("🛠️ Maintenance", f"{i.user.mention} turned maintenance **{'ON' if on else 'OFF'}**", AMBER if on else GREEN))
 
 
+def build_panel():
+    """Panel embed + the image files it needs. Images are attached (not hot-linked) so they show even when the website is asleep."""
+    base = Path(__file__).parent / "static"
+    files, banner, logo = [], f"{WEB}/banner.png", f"{WEB}/logo-sm.png"
+    for src, name in (("banner.png", "banner.png"), ("logo-sm.png", "logo.png")):
+        if (base / src).exists():
+            files.append(discord.File(base / src, filename=name))
+    if any(f.filename == "banner.png" for f in files):
+        banner = "attachment://banner.png"
+    if any(f.filename == "logo.png" for f in files):
+        logo = "attachment://logo.png"
+    e = discord.Embed(
+        title="ADVANCE LUA MENU",
+        description=(
+            "Redeem your key, get your private loader and you're in.\n"
+            "Everything runs from this panel.\n\n"
+            "**GET STARTED**\n"
+            "`01`  **Redeem**  Press **Redeem Key** and enter your `TGP-` key and your Macho key.\n"
+            "`02`  **Get Lua**  Press **Get Lua** to receive your personal loader.\n"
+            "`03`  **Run it**  Paste it in your executor. That's it.\n\u200b"),
+        color=PURPLE)
+    e.set_author(name="TAGAPASLANG MENU", icon_url=logo)
+    e.add_field(name="YOUR KEY", value="`/redeem`  activate a license\n`/mykey`  plan and time left\n`/resetkey`  link a new Macho key", inline=True)
+    e.add_field(name="YOUR LUA", value="`/redeemlua`  get your loader\nAlways the latest version\nBound to your Macho key", inline=True)
+    e.add_field(name="SERVER", value="`/status`  live server status\nAnnouncements and maintenance notices", inline=True)
+    e.add_field(name="GOOD TO KNOW", value="Never share your loader or your Macho key.\nChanged PC? Press **Reset Macho** to relink (once every 7 days).", inline=False)
+    e.set_image(url=banner)
+    e.set_footer(text=FOOT)
+    return e, files
+
+
 @tree.command(name="panel", description="(Admin) Post the redeem panel in this channel")
 @admin()
 async def panel(i: discord.Interaction):
-    e = discord.Embed(
-        title="TAGAPASLANG MENU",
-        description=(
-            "### ⚡ ADVANCE LUA MENU\n"
-            "Redeem your license, check your plan and see live server status — all from this panel.\n\n"
-            "**🚀 Get started**\n"
-            "> **1.** Get a license key\n"
-            "> **2.** Press **Redeem Key** and enter your key + your Macho key\n"
-            "> **3.** Press **Get Lua** (or use **/redeemlua**) and run the loader — you're in, instantly."),
-        color=PURPLE)
-    e.add_field(name="🔑  Redeem Key", value="Activate your license in seconds.", inline=True)
-    e.add_field(name="📜  Get Lua", value="Your loader, always the latest version.", inline=True)
-    e.add_field(name="📋  My Key", value="Plan, status and time left.", inline=True)
-    e.add_field(name="📡  Status", value="Server status and announcements.", inline=True)
-    e.add_field(name="\u200b", value="💬 Lost access or changed PC? Use **/resetkey** to link a new Macho key (once every 7 days).", inline=False)
-    e.set_image(url=f"{WEB}/banner.png")
-    e.set_thumbnail(url=f"{WEB}/logo.png")
-    e.set_footer(text=FOOT)
-    await i.channel.send(embed=e, view=PanelView())
-    await i.response.send_message(embed=emb("✅ Panel posted"), ephemeral=True)
+    e, files = build_panel()
+    await i.channel.send(embed=e, files=files, view=PanelView())
+    await i.response.send_message(embed=emb("✅ Panel posted", "Delete the old panel message — it can't show the new buttons."), ephemeral=True)
 
 
 # --------------------------------------------------------------------------- run

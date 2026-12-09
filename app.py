@@ -793,6 +793,10 @@ MachoIsolatedInject(code)
 async def raw_script(req):
     """Loader endpoint: MachoIsolatedInject(MachoWebRequest(URL?key=..)). Only active keys receive the script."""
     key = req.query.get("key", "").strip()[:64]
+    hd = req.headers
+    if hd.get("Sec-Fetch-Mode") or hd.get("Sec-Fetch-Dest") or "text/html" in hd.get("Accept", ""):
+        # a web browser (like opening the URL in Chrome) - the in-game loader never sends these headers
+        return web.Response(status=404, text="Not found", content_type="text/plain", headers={"Cache-Control": "no-store"})
     h = store.holder(key) if key else None
     if h and h[3]:  # per-key throttle against scraping: 12 fetches / minute
         q = raw_hits.setdefault(key, deque(maxlen=12))

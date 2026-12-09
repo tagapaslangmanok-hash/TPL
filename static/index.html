@@ -37,7 +37,7 @@ button:active{transform:translateY(1px)}
 label.lb{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
 
 /* ---------- 3D background ---------- */
-.orb{position:fixed;border-radius:50%;filter:blur(70px);z-index:-2;pointer-events:none;opacity:.28;animation:float 16s ease-in-out infinite}
+.orb{position:fixed;border-radius:50%;filter:blur(92px);z-index:-2;pointer-events:none;opacity:.13;animation:float 22s ease-in-out infinite}
 .orb.a{width:360px;height:360px;left:-100px;top:30%;background:#ff3b8c}
 .orb.b{width:420px;height:420px;right:-120px;top:-80px;background:#6a45ff;animation-delay:-6s}
 @keyframes float{50%{transform:translate3d(36px,-26px,0) scale(1.08)}}
@@ -47,15 +47,14 @@ label.lb{display:block;font-size:11px;letter-spacing:.1em;text-transform:upperca
 .side{position:fixed;inset:0 auto 0 0;width:var(--side);padding:18px 14px;display:flex;flex-direction:column;gap:6px;
   background:linear-gradient(180deg,rgba(13,13,19,.92),rgba(9,9,14,.92));border-right:1px solid var(--line);backdrop-filter:blur(10px);z-index:10}
 .brand{display:flex;align-items:center;gap:12px;padding:4px 8px 16px;border-bottom:1px solid var(--line);margin-bottom:10px}
-.brandlogo{height:54px;width:auto;filter:drop-shadow(0 0 12px rgba(255,255,255,.14)) drop-shadow(0 6px 16px rgba(155,107,255,.5));animation:logo3d 7s ease-in-out infinite}
-@keyframes logo3d{0%,100%{transform:perspective(500px) rotateY(-16deg)}50%{transform:perspective(500px) rotateY(16deg)}}
+.brandlogo{height:50px;width:auto;filter:drop-shadow(0 4px 12px rgba(155,107,255,.35))}
 .brand b{display:block;font-size:16px;letter-spacing:-.01em}
 .brand .tag{display:block;white-space:nowrap;font-size:8.5px;letter-spacing:.2em;margin-top:2px}
 .tag{font-size:9.5px;font-weight:700;letter-spacing:.34em;background:linear-gradient(90deg,var(--a1),var(--a2),var(--info));-webkit-background-clip:text;background-clip:text;color:transparent}
 .nav{display:flex;flex-direction:column;gap:4px}
-.nav button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;border:1px solid transparent;background:transparent;border-radius:12px;color:var(--mut);font-weight:500}
+.nav button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;border:1px solid transparent;background:transparent;border-radius:12px;color:var(--mut);font-weight:500;transition:.15s}
 .nav button svg{width:18px;height:18px;flex:none;opacity:.85}
-.nav button:hover{background:rgba(255,255,255,.04);color:var(--txt);border-color:transparent}
+.nav button:hover{background:rgba(255,255,255,.04);color:var(--txt);border-color:transparent;transform:translateX(4px)}
 .nav button.on{color:#fff;background:linear-gradient(90deg,rgba(155,107,255,.22),rgba(155,107,255,.04));border-color:rgba(155,107,255,.25);box-shadow:inset 3px 0 0 var(--a2)}
 .nav .badge-n{margin-left:auto;font-size:11px;padding:1px 8px;border-radius:99px;background:rgba(61,220,122,.14);color:var(--ok)}
 .sp{flex:1}
@@ -68,20 +67,19 @@ label.lb{display:block;font-size:11px;letter-spacing:.1em;text-transform:upperca
 .av{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,rgba(255,91,209,.28),rgba(123,77,255,.28));border:1px solid var(--line2);flex:none}
 .me .nm{font-weight:600;line-height:1.2}
 .me .rl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#c3a6ff}
-.main{margin-left:var(--side);padding:26px 30px 70px;max-width:1500px}
+.main{margin-left:var(--side);padding:26px 30px 70px;max-width:1500px;min-width:0}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
 .top h1{margin:0;font-size:26px;letter-spacing:-.02em}
 .top .sub{margin-top:2px}
 .clock{display:flex;align-items:center;gap:10px}
 .pill{display:flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid var(--line);border-radius:99px;background:rgba(13,13,19,.7);font-size:12px;color:var(--mut)}
-.page{display:none;animation:fade .25s ease}
+.page{display:none;animation:pageIn .3s cubic-bezier(.2,.7,.2,1)}
 .page.on{display:block}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}}
 
 /* ---------- cards ---------- */
 .card{position:relative;background:linear-gradient(180deg,var(--panel),#0a0a10);border:1px solid var(--line);border-radius:18px;padding:18px;
-  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -20px rgba(0,0,0,.9);transition:transform .18s ease-out,border-color .25s,box-shadow .25s;transform-style:preserve-3d}
-.card:hover{border-color:#303045;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 28px 56px -22px rgba(120,80,255,.3)}
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 14px 34px -22px rgba(0,0,0,.8);transition:border-color .25s,box-shadow .25s}
+.card:hover{border-color:#303045;box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 20px 44px -24px rgba(120,80,255,.26)}
 .glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.07),transparent 60%)}
 .card:hover .glare{opacity:1}
 h2{margin:0 0 14px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:8px}
@@ -94,7 +92,7 @@ h2 .right{margin-left:auto}
 .mb{margin-bottom:16px}
 .stat{padding:16px 18px;overflow:hidden}
 .stat:after{content:"";position:absolute;right:-24px;top:-24px;width:90px;height:90px;border-radius:50%;background:var(--c,#9b6bff);opacity:.12;filter:blur(12px)}
-.stat .n{font-size:30px;font-weight:700;letter-spacing:-.02em;transform:translateZ(30px)}
+.stat .n{font-size:30px;font-weight:700;letter-spacing:-.02em}
 .stat .l{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-top:2px}
 .stat .d{font-size:11.5px;color:var(--dim);margin-top:6px}
 
@@ -190,14 +188,13 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .modal p{margin:0 0 18px;color:var(--mut);word-break:break-word}
 .more{display:block;margin:14px auto 0}
 .mt{margin-top:16px}
-@media(max-width:900px){.kv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- login ---------- */
 #login{position:fixed;inset:0;display:none;place-items:center;z-index:30;background:radial-gradient(800px 500px at 50% 30%,rgba(155,107,255,.2),transparent 60%),#06060a}
-.lbox{width:min(390px,92vw);padding:30px 28px;background:linear-gradient(180deg,#11111a,#0a0a0f);border:1px solid var(--line2);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(155,107,255,.12);animation:lbox 7s ease-in-out infinite}
+.lbox{width:min(390px,92vw);padding:30px 28px;background:linear-gradient(180deg,#11111a,#0a0a0f);border:1px solid var(--line2);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(155,107,255,.12);transform-style:preserve-3d;transition:transform .15s ease-out;transform:perspective(900px) rotateY(calc(var(--px,0)*16deg)) rotateX(calc(var(--py,0)*-12deg))}
 @keyframes lbox{50%{transform:perspective(900px) rotateY(4deg) rotateX(-2deg)}}
-.lbox img{display:block;margin:0 auto 14px;height:124px;filter:drop-shadow(0 0 16px rgba(255,255,255,.15)) drop-shadow(0 8px 22px rgba(155,107,255,.5))}
-.lbox h1{text-align:center;font-size:21px;margin:0}
+.lbox img{display:block;margin:0 auto 14px;height:124px;filter:drop-shadow(0 0 16px rgba(255,255,255,.15)) drop-shadow(0 8px 22px rgba(155,107,255,.5));transform:translateZ(46px)}
+.lbox h1{text-align:center;font-size:21px;margin:0;transform:translateZ(24px)}
 .lbox .tag{display:block;text-align:center;margin:4px 0 22px;font-size:11px}
 .lbox input{width:100%;margin-bottom:10px;padding:12px 14px}
 #err{color:var(--bad);font-size:12px;min-height:18px;margin:0 0 8px;text-align:center}
@@ -207,29 +204,23 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 
 /* ---------- 3D scene ---------- */
-.scene{position:fixed;inset:0;z-index:-3;overflow:hidden;pointer-events:none;perspective:700px}
+.scene{display:none;position:fixed;inset:0;z-index:-3;overflow:hidden;pointer-events:none;perspective:700px}
 .floor{position:absolute;left:-60%;right:-60%;bottom:-6%;height:62%;transform-origin:50% 100%;
   transform:rotateX(66deg) translate3d(calc(var(--px,0)*-60px),0,0);opacity:.55;
   background-image:linear-gradient(rgba(155,107,255,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(155,107,255,.28) 1px,transparent 1px);
   background-size:58px 58px;-webkit-mask-image:linear-gradient(to top,#000 0%,transparent 88%);mask-image:linear-gradient(to top,#000 0%,transparent 88%);
   animation:floorMove 9s linear infinite}
 @keyframes floorMove{to{background-position:0 58px,0 0}}
-.card{box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 3px 0 #090910,0 5px 0 #07070c,0 28px 48px -22px rgba(0,0,0,.95)}
-.card:hover{box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 3px 0 #0c0a18,0 5px 0 #08070f,0 34px 60px -22px rgba(130,90,255,.4)}
-.card>h2{transform:translateZ(18px)}
-.nav button{transition:.15s}
-.nav button:hover{transform:translateX(4px)}
-.page{animation:pageIn .45s cubic-bezier(.2,.7,.2,1)}
-@keyframes pageIn{from{opacity:0;transform:perspective(1400px) rotateX(7deg) translateY(18px) scale(.985)}}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}}
 
 /* hero */
-.hero3d{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:10px;padding:26px 32px;overflow:hidden;min-height:260px;border-radius:22px;border:1px solid var(--line2);
-  background:radial-gradient(520px 260px at 82% 45%,rgba(155,107,255,.30),transparent 70%),radial-gradient(420px 220px at 8% 0%,rgba(255,91,209,.15),transparent 70%),linear-gradient(180deg,#10101a,#0a0a10);
-  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 3px 0 #090910,0 5px 0 #07070c,0 34px 64px -26px rgba(120,80,255,.5)}
+.hero3d{position:relative;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:10px;padding:22px 28px;overflow:hidden;min-height:196px;border-radius:18px;border:1px solid var(--line);
+  background:radial-gradient(460px 220px at 84% 50%,rgba(155,107,255,.18),transparent 72%),radial-gradient(360px 180px at 6% 0%,rgba(255,91,209,.09),transparent 72%),linear-gradient(180deg,#0f0f17,#0a0a10);
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 16px 40px -26px rgba(120,80,255,.4)}
 .hero3d .tag{font-size:10px}
-.hero3d h1{margin:6px 0 6px;font-size:36px;letter-spacing:-.03em}
+.hero3d h1{margin:6px 0 6px;font-size:30px;letter-spacing:-.03em}
 .hero3d p{margin:0 0 18px;color:var(--mut);max-width:48ch}
-.h3-stage{position:relative;height:230px;perspective:900px;display:grid;place-items:center}
+.h3-stage{position:relative;height:168px;perspective:900px;display:grid;place-items:center}
 .h3-tilt{position:relative;width:150px;height:150px;transform-style:preserve-3d;transition:transform .14s ease-out;
   transform:rotateX(calc(var(--py,0)*-34deg)) rotateY(calc(var(--px,0)*56deg))}
 .cube{position:absolute;inset:0;transform-style:preserve-3d;animation:spin 24s linear infinite}
@@ -245,7 +236,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .cube .f4{transform:rotateY(270deg) translateZ(75px)}
 .cube .f5{transform:rotateX(90deg) translateZ(75px)}
 .cube .f6{transform:rotateX(-90deg) translateZ(75px)}
-.ring{position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid rgba(255,91,209,.32);transform:translate(-50%,-50%) rotateX(74deg);animation:orbit 9s linear infinite}
+.ring{display:none;position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid rgba(255,91,209,.32);transform:translate(-50%,-50%) rotateX(74deg);animation:orbit 9s linear infinite}
 .ring:after{content:"";position:absolute;top:-4.5px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#ff5bd1;box-shadow:0 0 14px #ff5bd1}
 .ring.r1{width:240px;height:240px}
 .ring.r2{width:310px;height:310px;border-color:rgba(108,184,255,.26);animation-duration:14s;animation-direction:reverse}
@@ -253,14 +244,7 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 @keyframes orbit{to{transform:translate(-50%,-50%) rotateX(74deg) rotateZ(360deg)}}
 .hero3d .row button{white-space:nowrap}
 
-/* login 3D */
-.lbox{animation:none;transform-style:preserve-3d;transition:transform .15s ease-out;
-  transform:perspective(900px) rotateY(calc(var(--px,0)*16deg)) rotateX(calc(var(--py,0)*-12deg))}
-.lbox img{transform:translateZ(46px)}
-.lbox h1{transform:translateZ(24px)}
 @media(hover:none){.lbox{animation:lbox 7s ease-in-out infinite;transform:none}}
-@media(max-width:900px){.hero3d{grid-template-columns:1fr;padding:22px 20px}.h3-stage{height:200px}.hero3d h1{font-size:28px}}
-@media(prefers-reduced-motion:reduce){.cube,.ring,.floor,.page{animation:none}.h3-tilt,.lbox{transform:none}}
 
 /* ---------- key status board ---------- */
 .kboard{display:grid;grid-template-columns:minmax(170px,215px) minmax(0,1fr);gap:24px;align-items:center}
@@ -286,7 +270,6 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .kfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .chip2{font-size:11.5px;padding:5px 12px;border-radius:99px;border:1px solid var(--line2);color:var(--mut);background:rgba(18,18,26,.6)}
 @media(max-width:560px){.kboard{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.seg.sweep{animation:none}.ktilt{transform:none}}
 
 /* ---------- chart ---------- */
 .chartwrap{position:relative}
@@ -294,7 +277,6 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .ctip small{display:block;font-weight:400;color:var(--mut);font-size:11px;margin-top:1px}
 .pulse{animation:cpulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes cpulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
-@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 
 /* ---------- polish ---------- */
 :focus-visible{outline:2px solid var(--a2);outline-offset:2px}
@@ -312,7 +294,6 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 .palit{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 12px}
 .palit small{color:var(--dim)}
 .palit.on{background:rgba(155,107,255,.18);border-color:rgba(155,107,255,.3)}
-.main{min-width:0}
 
 /* ---------- responsive ---------- */
 @media(max-width:1180px){.g5{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
@@ -324,8 +305,80 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
   .srv,.me .nm,.me .rl{display:none}.sp{display:none}
   .main{margin-left:0;padding:18px 14px 60px}
   .g2e{grid-template-columns:1fr}.g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero3d{grid-template-columns:1fr;padding:22px 20px}.h3-stage{height:200px}.hero3d h1{font-size:28px}
 }
-@media(prefers-reduced-motion:reduce){.brandlogo,.orb,.lbox{animation:none}}
+@media(prefers-reduced-motion:reduce){.cube,.ring,.floor,.page,.seg.sweep,.pulse,.brandlogo,.orb,.lbox{animation:none}.h3-tilt,.ktilt,.lbox{transform:none}}
+
+/* ============ KEYS PAGE — reworked layout (scoped) ============ */
+[data-page="keys"] .card{transform:none!important;border-radius:20px;border-color:#20202e;background:linear-gradient(180deg,#101019,#0a0a11)}
+[data-page="keys"] input,[data-page="keys"] select{border-radius:11px;background:#0c0c13;border-color:#242433}
+[data-page="keys"] input:focus,[data-page="keys"] select:focus{border-color:#9b6bff;box-shadow:0 0 0 3px rgba(155,107,255,.18)}
+/* two-pane workspace: actions docked left, data right */
+[data-page="keys"] .kwrap{display:grid;grid-template-columns:332px minmax(0,1fr);gap:18px;align-items:start}
+[data-page="keys"] .krail{display:flex;flex-direction:column;gap:18px;position:sticky;top:18px}
+/* action cards */
+[data-page="keys"] .actcard{position:relative;overflow:hidden;padding:20px 22px}
+[data-page="keys"] .actcard .row>select,[data-page="keys"] .actcard .row>.btn-pri{flex:1 1 auto}
+[data-page="keys"] .actcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#ff5bd1,#9b6bff)}
+[data-page="keys"] .ahead{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+[data-page="keys"] .ahead .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;color:#d9c9ff;background:rgba(155,107,255,.14);border:1px solid rgba(155,107,255,.28)}
+[data-page="keys"] .ahead .ico svg{width:17px;height:17px}
+[data-page="keys"] .ahead h2{margin:0}
+[data-page="keys"] .ah-sub{font-size:11px;color:var(--dim);margin-top:2px}
+[data-page="keys"] #gout{min-height:58px;border:1.5px dashed #33334a;border-radius:14px;background:rgba(155,107,255,.04);color:var(--mut);line-height:1.7;transition:border-color .15s,background .15s}
+[data-page="keys"] #gout:hover{border-color:#9b6bff;background:rgba(155,107,255,.08)}
+/* license card as one panel */
+[data-page="keys"] .keycard{padding:0;overflow:hidden}
+[data-page="keys"] .kc-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 20px 14px}
+[data-page="keys"] .kc-top h2{margin:0}
+[data-page="keys"] .kc-tools{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+[data-page="keys"] .ksearch{position:relative;display:flex;align-items:center}
+[data-page="keys"] .ksearch svg{position:absolute;left:13px;width:15px;height:15px;color:var(--dim);pointer-events:none}
+[data-page="keys"] .ksearch input{width:min(300px,52vw);padding-left:36px;border-radius:99px}
+/* KPI filter tiles (count + colored dot, click to filter) */
+[data-page="keys"] .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0;padding:12px 20px 16px;border:0}
+[data-page="keys"] .tab{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:12px 14px;border-radius:14px;background:#0f0f17;border:1px solid #1e1e2b;transition:.15s}
+[data-page="keys"] .tab .tl{display:flex;align-items:center;gap:7px;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--mut);font-weight:600}
+[data-page="keys"] .tab .tl::before{content:"";width:7px;height:7px;border-radius:50%;background:#5b5b6a;flex:none}
+[data-page="keys"] .tab[data-f="All"] .tl::before{background:#9b6bff}
+[data-page="keys"] .tab[data-f="Unclaimed"] .tl::before{background:var(--warn)}
+[data-page="keys"] .tab[data-f="Claimed"] .tl::before{background:var(--ok)}
+[data-page="keys"] .tab[data-f="Expired"] .tl::before{background:var(--bad)}
+[data-page="keys"] .tab[data-f="Suspended"] .tl::before{background:var(--info)}
+[data-page="keys"] .tab .tn{font-size:23px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--txt)}
+[data-page="keys"] .tab:hover{border-color:#34344a;transform:translateY(-2px)}
+[data-page="keys"] .tab.on{background:linear-gradient(135deg,rgba(155,107,255,.28),rgba(255,91,209,.12));border-color:rgba(155,107,255,.55);box-shadow:0 10px 26px -14px rgba(155,107,255,.6)}
+[data-page="keys"] .tab.on .tl{color:#e7dcff}
+/* table */
+[data-page="keys"] .tw{margin:0;padding:0 8px 2px}
+[data-page="keys"] table{min-width:720px}
+[data-page="keys"] th{padding:13px 14px;font-size:10px;letter-spacing:.1em}
+[data-page="keys"] td{padding:14px;border-top:1px solid #16161f}
+[data-page="keys"] tbody tr{transition:background .12s}
+[data-page="keys"] tbody tr:hover td{background:rgba(155,107,255,.06)}
+[data-page="keys"] tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 #9b6bff}
+/* key cell chip + reveal-on-hover copy */
+[data-page="keys"] .keycell .mono{padding:5px 10px;border-radius:8px;background:#0c0c13;border:1px solid #20202e;letter-spacing:.3px}
+[data-page="keys"] .cp{opacity:0;border:1px solid transparent;border-radius:7px;transition:.12s}
+[data-page="keys"] tbody tr:hover .cp{opacity:.55}
+[data-page="keys"] .cp:hover{opacity:1;color:#c3a6ff;border-color:var(--line2)}
+/* user avatar cell */
+[data-page="keys"] .ucell{display:flex;align-items:center;gap:9px;min-width:0}
+[data-page="keys"] .kav{width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,rgba(255,91,209,.4),rgba(123,77,255,.4));border:1px solid var(--line2)}
+/* status + expiry */
+[data-page="keys"] .badge{padding:5px 11px;font-weight:600}
+[data-page="keys"] .badge:before{box-shadow:0 0 8px currentColor}
+[data-page="keys"] .left{margin-top:3px;font-family:"JetBrains Mono",Consolas,monospace;color:var(--dim)}
+/* row actions */
+[data-page="keys"] td .btn-sm{border-radius:8px;padding:6px 12px;background:#121219;border-color:#262636}
+[data-page="keys"] td .btn-sm:hover{border-color:#3a3a52;background:#181824}
+[data-page="keys"] td .btn-danger{color:var(--bad);border-color:#3a1c24;background:#160b0f}
+[data-page="keys"] td .btn-danger:hover{background:#23101a;border-color:#5a2632}
+/* pager */
+[data-page="keys"] .pager{margin:0;padding:14px 20px 18px;border-top:1px solid var(--line)}
+@media(max-width:1080px){[data-page="keys"] .kwrap{grid-template-columns:1fr}[data-page="keys"] .krail{position:static;flex-direction:row;flex-wrap:wrap}[data-page="keys"] .krail .actcard{flex:1 1 320px}}
+@media(max-width:720px){[data-page="keys"] .kc-tools{width:100%}[data-page="keys"] .ksearch{flex:1}[data-page="keys"] .ksearch input{width:100%}[data-page="keys"] .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -417,33 +470,42 @@ textarea:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(155,107,255,.16)
 
     <!-- ===== KEYS ===== -->
     <section class="page" data-page="keys">
-      <div class="grid g2e mb">
-        <div class="card">
-          <h2>Generate keys</h2>
-          <div class="row"><select id="plan"><option value="1">1 Day</option><option value="3" selected>3 Days</option><option value="7">7 Days</option><option value="15">15 Days</option><option value="30">30 Days</option><option value="lifetime">Lifetime</option></select>
-          <select id="count"><option value="1">1 key</option><option value="5">5 keys</option><option value="10">10 keys</option><option value="25">25 keys</option></select>
-          <button class="btn-pri" id="gen">⚡ Generate</button></div>
-          <label class="lb" style="margin-top:14px">Generated (click to copy)</label>
-          <div class="box click" id="gout" title="Click to copy">—</div>
+      <div class="kwrap">
+        <div class="krail">
+          <div class="card actcard">
+            <div class="ahead"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg></span><div><h2>Generate keys</h2><div class="ah-sub">Create license keys by plan</div></div></div>
+            <div class="row"><select id="plan"><option value="1">1 Day</option><option value="3" selected>3 Days</option><option value="7">7 Days</option><option value="15">15 Days</option><option value="30">30 Days</option><option value="lifetime">Lifetime</option></select>
+            <select id="count"><option value="1">1 key</option><option value="5">5 keys</option><option value="10">10 keys</option><option value="25">25 keys</option></select>
+            <button class="btn-pri" id="gen">⚡ Generate</button></div>
+            <label class="lb" style="margin-top:14px">Generated (click to copy)</label>
+            <div class="box click" id="gout" title="Click to copy">—</div>
+          </div>
+          <div class="card actcard">
+            <div class="ahead"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7 1.5 0 2.9.4 4.1 1.1M19 8v6M16 11h6"/></svg></span><div><h2>Add user</h2><div class="ah-sub">Grant manual access</div></div></div>
+            <div class="row"><input class="grow" id="auName" placeholder="Name"><input class="grow" id="auKey" placeholder="Macho key"></div>
+            <div class="row" style="margin-top:10px"><input id="auMonths" type="number" min="0" max="120" value="1" style="width:92px" title="0 = lifetime"><span class="sub">months (0 = lifetime)</span>
+            <select id="auAdmin"><option value="1" selected>admin: true</option><option value="0">admin: false</option></select>
+            <button class="btn-pri" id="auGo" style="margin-left:auto">＋ Add user</button></div>
+          </div>
         </div>
-        <div class="card">
-          <h2>Add user · manual access</h2>
-          <div class="row"><input class="grow" id="auName" placeholder="Name"><input class="grow" id="auKey" placeholder="Macho key"></div>
-          <div class="row" style="margin-top:10px"><input id="auMonths" type="number" min="0" max="120" value="1" style="width:92px" title="0 = lifetime"><span class="sub">months (0 = lifetime)</span>
-          <select id="auAdmin"><option value="1" selected>admin: true</option><option value="0">admin: false</option></select>
-          <button class="btn-pri" id="auGo" style="margin-left:auto">＋ Add user</button></div>
+        <div class="card keycard">
+          <div class="kc-top">
+            <h2>License keys <span class="cnt" id="shown"></span></h2>
+            <div class="kc-tools">
+              <div class="ksearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="search" placeholder="Search key, user, macho key…"></div>
+              <button class="btn-sm" id="cpUn" title="Copy unclaimed keys (up to 200)">⧉ Copy unclaimed</button><button class="btn-sm" id="csvBtn" title="Export the filtered list as CSV">⬇ CSV</button>
+            </div>
+          </div>
+          <div class="tabs" id="tabs">
+            <button class="tab on" data-f="All"><span class="tl">All</span><span class="tn">0</span></button>
+            <button class="tab" data-f="Unclaimed"><span class="tl">Unclaimed</span><span class="tn">0</span></button>
+            <button class="tab" data-f="Claimed"><span class="tl">Active</span><span class="tn">0</span></button>
+            <button class="tab" data-f="Expired"><span class="tl">Expired</span><span class="tn">0</span></button>
+            <button class="tab" data-f="Suspended"><span class="tl">Suspended</span><span class="tn">0</span></button>
+          </div>
+          <div class="tw"><table><thead id="keysHead"><tr><th class="sortable" data-sort="created">Key</th><th class="sortable" data-sort="plan">Plan</th><th class="sortable" data-sort="status">Status</th><th class="sortable" data-sort="user">User</th><th class="sortable" data-sort="expires">Expiry (PHT)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="pager"><span class="sub" id="pgInfo"></span><span class="grow"></span><select id="pgSize" aria-label="Rows per page"><option value="25" selected>25 / page</option><option value="50">50 / page</option><option value="100">100 / page</option></select><button class="btn-sm" id="pgPrev">← Prev</button><button class="btn-sm" id="pgNext">Next →</button></div>
         </div>
-      </div>
-      <div class="card">
-        <h2>License keys <span class="cnt" id="shown"></span></h2>
-        <input class="full" id="search" placeholder="Search key, user, macho key…">
-        <div class="tabs" id="tabs">
-          <button class="tab on" data-f="All">All</button><button class="tab" data-f="Unclaimed">Unclaimed</button>
-          <button class="tab" data-f="Claimed">Active</button><button class="tab" data-f="Expired">Expired</button><button class="tab" data-f="Suspended">Suspended</button>
-          <button class="btn-sm" id="cpUn" style="margin-left:auto" title="Copy unclaimed keys (up to 200)">⧉ Copy unclaimed</button><button class="btn-sm" id="csvBtn" title="Export the filtered list as CSV">⬇ CSV</button>
-        </div>
-        <div class="tw"><table><thead id="keysHead"><tr><th class="sortable" data-sort="created">Key</th><th class="sortable" data-sort="plan">Plan</th><th class="sortable" data-sort="status">Status</th><th class="sortable" data-sort="user">User</th><th class="sortable" data-sort="expires">Expiry (PHT)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-        <div class="pager"><span class="sub" id="pgInfo"></span><span class="grow"></span><select id="pgSize" aria-label="Rows per page"><option value="25" selected>25 / page</option><option value="50">50 / page</option><option value="100">100 / page</option></select><button class="btn-sm" id="pgPrev">← Prev</button><button class="btn-sm" id="pgNext">Next →</button></div>
       </div>
     </section>
 
@@ -747,7 +809,7 @@ function renderStats(){
   $('sSusp').textContent=c.Suspended+' suspended';drawDonut(c,total);
   $('cbAct').textContent=c.Claimed;$('cbUn').textContent=c.Unclaimed;$('cbEx').textContent=c.Expired;heroUpdate();
   const lab={All:['All',total],Unclaimed:['Unclaimed',c.Unclaimed],Claimed:['Active',c.Claimed],Expired:['Expired',c.Expired],Suspended:['Suspended',c.Suspended]};
-  document.querySelectorAll('.tab').forEach(b=>{const l=lab[b.dataset.f];if(l)b.textContent=l[0]+' · '+l[1]});
+  document.querySelectorAll('.tab').forEach(b=>{const l=lab[b.dataset.f];if(!l)return;const tl=b.querySelector('.tl'),tn=b.querySelector('.tn');if(tn){if(tl)tl.textContent=l[0];tn.textContent=l[1]}else b.textContent=l[0]+' · '+l[1]});
 }
 async function loadKeys(){
   const my=++kSeq,p=new URLSearchParams({status:filter,q:kq.q,sort:kq.sort,dir:kq.dir,limit:kq.limit,offset:kq.off});
@@ -769,7 +831,7 @@ function renderRows(){
     const cb=el('button','cp','copy');cb.onclick=()=>copy(l.key,'Key copied');kc.append(cb);k.append(kc);
     tr.append(k,el('td','',l.plan));
     const st=el('td');st.append(el('span','badge b-'+l.status,l.status==='Claimed'?'Active':l.status));tr.append(st);
-    const u=el('td','',l.user||'—');if(l.machokey)u.title='Macho key: '+l.machokey;tr.append(u);
+    const u=el('td');const uc=el('div','ucell');uc.append(el('span','kav',(l.user||'?').slice(0,1).toUpperCase()),el('span','',l.user||'—'));if(l.machokey)u.title='Macho key: '+l.machokey;u.append(uc);tr.append(u);
     const e=el('td');
     if(l.status==='Unclaimed')e.textContent='—';
     else{e.append(el('span','',l.expires==='LIFETIME'?'LIFETIME':l.expires));const tl=timeLeft(l.expires);if(tl)e.append(el('span','left',tl))}
