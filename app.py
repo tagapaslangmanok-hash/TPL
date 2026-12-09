@@ -786,26 +786,43 @@ MachoIsolatedInject(code)
 # can be a single line: MachoIsolatedInject(MachoWebRequest(URL?key=..MachoAuthenticationKey())).
 # The HTTPS response is still only ciphertext wrapped in a decrypt stub — never the readable menu.
 # It decrypts in-game with the key, then runs the menu via loadstring/load (or nested inject).
+# To avoid freezing the game on a big (1 MB) script, the decrypt runs inside a thread and yields
+# with Wait(0) every ~16 KB, so the game stays responsive and the menu appears after a moment
+# instead of hanging. Speed: C-side hex decode (gsub), native bit.bxor, char() in small safe batches.
 SELF_LOADER = """local K=MachoAuthenticationKey()
 local n,d="@N@","@D@"
-local char=string.char
+local char,fmt,byte=string.char,string.format,string.byte
+local unpack=unpack or table.unpack
+local wait=Wait or (Citizen and Citizen.Wait)
 local bx=(bit and bit.bxor) or (bit32 and bit32.bxor)
 local X
 if bx then X=bx else
 local N={} for a=0,15 do N[a]={} for b=0,15 do local r,m,x,y=0,1,a,b for _=1,4 do if x%2~=y%2 then r=r+m end x=(x-x%2)/2 y=(y-y%2)/2 m=m*2 end N[a][b]=r end end
 X=function(a,b) local p,q=a%16,b%16 return N[p][q]+N[(a-p)/16][(b-q)/16]*16 end
 end
+local H={} for a=0,255 do H[fmt("%02x",a)]=char(a) end
+local raw=(d:gsub("..",H))
+local function go()
 local S,kb,j={},{(K..":"..n):byte(1,-1)},0
 for i=0,255 do S[i]=i end
 for i=0,255 do j=(j+S[i]+kb[i%#kb+1])%256 S[i],S[j]=S[j],S[i] end
-local o,c,i,sub,tn={},0,0,string.sub,tonumber j=0
-for p=1,#d,2 do i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i] c=c+1 o[c]=char(X(tn(sub(d,p,p+1),16),S[(S[i]+S[j])%256])) end
+local o,oc,buf,bc,i={},0,{},0,0 j=0
+for p=1,#raw do
+i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i]
+bc=bc+1 buf[bc]=X(byte(raw,p),S[(S[i]+S[j])%256])
+if bc==128 then oc=oc+1 o[oc]=char(unpack(buf,1,128)) bc=0 if wait and oc%128==0 then wait(0) end end
+end
+if bc>0 then oc=oc+1 o[oc]=char(unpack(buf,1,bc)) end
 local code=table.concat(o)
 if code:sub(1,7)~="-- TGP\\n" then return print("[Tagapaslang] decrypt failed - key not valid here") end
 local run=loadstring or load
 if run then local f=run(code) if f then return f() end end
 if MachoIsolatedInject then return MachoIsolatedInject(code) end
 print("[Tagapaslang] cannot run menu (executor has no loadstring/load/inject)")
+end
+if CreateThread then CreateThread(go)
+elseif Citizen and Citizen.CreateThread then Citizen.CreateThread(go)
+else go() end
 """
 
 
