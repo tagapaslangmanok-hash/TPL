@@ -903,9 +903,12 @@ async def seclog_menu_open(app, ip, name, plan, machokey):
             "footer": {"text": "Tagapaslang Menu • security log"},
             "timestamp": datetime.now(timezone.utc).isoformat()}]}
         async with session.post(SECLOG_WEBHOOK, json=payload, timeout=aiohttp.ClientTimeout(total=8)) as r:
-            await r.read()
+            txt = await r.text()
+            if r.status not in (200, 204):
+                print(f"[seclog] menu-open POST failed HTTP {r.status}: {txt[:160]}"
+                      " (check SECLOG_WEBHOOK in Render — a 404 means the webhook URL is wrong/old/deleted)")
     except Exception as e:
-        print("[seclog]", e)
+        print("[seclog] menu-open error:", repr(e))
 
 
 _theft_seen = {}    # (ip, reason) -> last_logged_ts  (so one probe doesn't spam the channel)
@@ -970,9 +973,36 @@ async def seclog_theft(app, ip, reason, key="", name="", ua="", acct="", discord
             "footer": {"text": "Tagapaslang Menu • theft watch"},
             "timestamp": datetime.now(timezone.utc).isoformat()}]}
         async with session.post(SECLOG_WEBHOOK, json=payload, timeout=aiohttp.ClientTimeout(total=8)) as r:
-            await r.read()
+            txt = await r.text()
+            if r.status not in (200, 204):
+                print(f"[seclog-theft] POST failed HTTP {r.status}: {txt[:160]}"
+                      " (check SECLOG_WEBHOOK in Render)")
     except Exception as e:
-        print("[seclog-theft]", e)
+        print("[seclog-theft] error:", repr(e))
+
+
+async def seclog_selftest(app):
+    """On boot: confirm the #logs webhook actually works, and say so in Render logs + #logs.
+    This turns a silent misconfiguration (wrong/old SECLOG_WEBHOOK) into a visible one."""
+    if not SECLOG_WEBHOOK:
+        print("[seclog] SECLOG_WEBHOOK is NOT set — menu-open and theft logging are OFF. "
+              "Set it in Render → Environment to your current #logs webhook URL.")
+        return
+    try:
+        payload = {"username": "Tagapaslang Security", "embeds": [{
+            "title": "✅ Security log connected",
+            "description": "Menu-open and theft logging are live. This is the boot check.",
+            "color": 0x57F287, "footer": {"text": "Tagapaslang Menu • boot"},
+            "timestamp": datetime.now(timezone.utc).isoformat()}]}
+        async with app["http"].post(SECLOG_WEBHOOK, json=payload, timeout=aiohttp.ClientTimeout(total=8)) as r:
+            txt = await r.text()
+        if r.status in (200, 204):
+            print("[seclog] webhook OK — boot test posted to #logs")
+        else:
+            print(f"[seclog] webhook POST failed HTTP {r.status}: {txt[:200]} "
+                  "— the SECLOG_WEBHOOK in Render is likely wrong/old/deleted; paste your current webhook URL")
+    except Exception as e:
+        print("[seclog] webhook self-test error:", repr(e))
 
 
 async def raw_script(req):
@@ -1490,7 +1520,7 @@ async def on_startup(app):
         store.set_user(ADMIN_USER, ADMIN_PASSWORD, "owner")
         store._save_local()
     app["tasks"] = [asyncio.create_task(store.pusher()), asyncio.create_task(keepalive(app["http"])),
-                    asyncio.create_task(sampler())]
+                    asyncio.create_task(sampler()), asyncio.create_task(seclog_selftest(app))]
     print(f"[bot] DISCORD_TOKEN present: {bool(DISCORD_TOKEN)} (length {len(DISCORD_TOKEN)}, expected ~70)")
     if DISCORD_TOKEN:
         app["tasks"].append(asyncio.create_task(run_bot()))
