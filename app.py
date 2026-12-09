@@ -957,12 +957,13 @@ async def raw_script(req):
         return lua_msg("Key not authorized - get a license first." if not h else "Your key expired or is suspended.")
     if not store.script:
         return lua_msg("Script is not published yet. Try again later.")
-    if req.query.get("v") == "2":
-        body = await asyncio.get_running_loop().run_in_executor(None, seal_for, key, store.script)
-    elif store.settings.get("lua_plain", True):
-        body = store.script  # legacy one-line loaders
-    else:
-        return lua_msg("Your loader is outdated. Run /redeemlua in Discord to get the new one.")
+    # SECURITY: the HTTPS response is ALWAYS wire-encrypted and bound to this Macho key — never
+    # plaintext, even for a license holder who opens the URL directly. Opening /raw in a browser or
+    # curl yields only ciphertext (TGPENC1:...), not readable Lua. Only the in-game decrypting loader
+    # (LOADER_LUA, which reads the key at runtime) can turn it back into code and inject it.
+    # (A determined key holder can still run that same decrypt; that is unavoidable for client-side
+    #  code — this kills casual copy-paste theft and makes every attempt traceable in #logs.)
+    body = await asyncio.get_running_loop().run_in_executor(None, seal_for, key, store.script)
     store.loads.append({"user": h[0], "ts": time.time()})
     store.ping(key, "")  # show the user online the moment the script loads; the menu heartbeat keeps it live
     asyncio.create_task(seclog_menu_open(req.app, client_ip(req), h[0], h[1], key))  # -> #logs: name, IP, location
@@ -979,17 +980,17 @@ def public_origin(req):
 
 
 def loader_line(req):
-    """Simple one-liner by default (lua_plain on); the longer wire-encrypted loader when it is off.
-    Either way the Macho key is read at runtime, so one loader fits everyone."""
-    if store.settings.get("lua_plain", True):
-        return f'MachoIsolatedInject(MachoWebRequest("{public_origin(req)}/raw/tagapaslang.lua?key="..MachoAuthenticationKey()))'
+    """Always the wire-encrypted decrypting loader. The server only ever returns ciphertext, so the
+    raw HTTPS response is never readable Lua; this loader reads the Macho key at runtime, decrypts
+    in-game and injects. The old plaintext one-liner is retired for security (it exposed the source
+    to anyone who opened the URL with a valid key)."""
     return LOADER_LUA.replace("@URL@", public_origin(req))
 
 
 def script_info(req):
     return {**store.script_meta, "has_script": bool(store.script),
             "lua_enabled": bool(store.settings.get("lua_enabled", True)), "encrypted": bool(_FERNET),
-            "lua_plain": bool(store.settings.get("lua_plain", True)), "loader": loader_line(req),
+            "lua_plain": False, "loader": loader_line(req),
             "lua_note": store.settings.get("lua_note", ""),
             "claims": store.lua_claims_total(), "loads": len(store.loads),
             "recent": list(store.lua_log)[::-1][:12]}
@@ -1089,7 +1090,7 @@ async def bot_api(req):
             if err:
                 return web.json_response({"error": err})
             return web.json_response({"license": lic_view(lic), "loader": loader_line(req),
-                                      "wire_encrypted": not store.settings.get("lua_plain", True),
+                                      "wire_encrypted": True,
                                       "note": store.settings.get("lua_note", ""),
                                       "sha": store.script_meta.get("sha", ""), "size": store.script_meta.get("size", 0)})
         elif act == "mykey":
