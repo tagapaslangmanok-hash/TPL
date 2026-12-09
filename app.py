@@ -877,8 +877,7 @@ async def seclog_menu_open(app, ip, name, plan, machokey):
     session = app["http"]
     seen = _open_seen.setdefault(machokey, {"ips": set(), "ts": {}})
     new_ip = bool(ip) and ip not in seen["ips"]
-    if not new_ip and time.time() - seen["ts"].get(ip, 0) < 1800:
-        return  # already logged this account+IP within 30 min — don't spam the channel
+    # log EVERY open (no de-dupe) — still track IPs for NEW-location / possible-sharing detection
     if ip:
         seen["ips"].add(ip)
         seen["ts"][ip] = time.time()
