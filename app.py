@@ -788,12 +788,17 @@ MachoIsolatedInject(code)
 # It decrypts in-game with the key, then runs the menu via loadstring/load (or nested inject).
 SELF_LOADER = """local K=MachoAuthenticationKey()
 local n,d="@N@","@D@"
-local function X(a,b) local r,p=0,1 for _=1,8 do if a%2~=b%2 then r=r+p end a=(a-a%2)/2 b=(b-b%2)/2 p=p*2 end return r end
+local bx=(bit and bit.bxor) or (bit32 and bit32.bxor)
+local X
+if bx then X=bx else
+local N={} for a=0,15 do N[a]={} for b=0,15 do local r,m,x,y=0,1,a,b for _=1,4 do if x%2~=y%2 then r=r+m end x=(x-x%2)/2 y=(y-y%2)/2 m=m*2 end N[a][b]=r end end
+X=function(a,b) local p,q=a%16,b%16 return N[p][q]+N[(a-p)/16][(b-q)/16]*16 end
+end
 local S,kb,j={},{(K..":"..n):byte(1,-1)},0
 for i=0,255 do S[i]=i end
 for i=0,255 do j=(j+S[i]+kb[i%#kb+1])%256 S[i],S[j]=S[j],S[i] end
-local o,c,i={},0,0 j=0
-for p=1,#d,2 do i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i] c=c+1 o[c]=string.char(X(tonumber(d:sub(p,p+1),16),S[(S[i]+S[j])%256])) end
+local o,c,i,sub,char,tn={},0,0,string.sub,string.char,tonumber j=0
+for p=1,#d,2 do i=(i+1)%256 j=(j+S[i])%256 S[i],S[j]=S[j],S[i] c=c+1 o[c]=char(X(tn(sub(d,p,p+1),16),S[(S[i]+S[j])%256])) end
 local code=table.concat(o)
 if code:sub(1,7)~="-- TGP\\n" then return print("[Tagapaslang] decrypt failed - key not valid here") end
 local run=loadstring or load
@@ -1435,12 +1440,14 @@ async def run_bot():
 
 
 async def keepalive(session):
-    """Ping our own public URL so Render's free tier doesn't spin the service (and bot) down."""
+    """Ping our own public URL so Render's free tier doesn't spin the service (and bot) down.
+    Render sleeps a free instance after ~15 min with no inbound traffic; a 4-min self-ping keeps it
+    awake so the menu loads instantly instead of waiting out a cold start."""
     url = os.environ.get("RENDER_EXTERNAL_URL")
     if not url:
         return
     while True:
-        await asyncio.sleep(540)
+        await asyncio.sleep(240)
         try:
             async with session.get(url.rstrip("/") + "/health") as r:
                 await r.read()
