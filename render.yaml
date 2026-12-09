@@ -17,3 +17,5 @@ services:
         generateValue: true
       - key: SCRIPT_KEY
         generateValue: true
+      - key: SECLOG_WEBHOOK
+        sync: false

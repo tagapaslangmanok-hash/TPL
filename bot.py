@@ -6,7 +6,8 @@ It never touches the database: every command calls the website API.
 Env (bot.env or real env vars):
   DISCORD_TOKEN, BOT_API_KEY (same as on Render), WEB_URL, GUILD_ID
   ADMIN_IDS         optional  extra Discord user ids allowed to use admin commands
-  LOG_CHANNEL_ID    optional  channel that receives a log of redeems / generated keys / revokes
+  LOG_CHANNEL_ID    optional  channel for redeems / generated keys / revokes AND security alerts
+                              (denied Lua grabs, loader scraping, repeated key guessing)
   CUSTOMER_ROLE_ID  optional  role given automatically after a successful /redeem
 """
 import io
@@ -105,6 +106,40 @@ async def log(embed):
         print("[log]", e)
 
 
+# --------------------------------------------------------------------------- abuse guard + security log
+_hits = {}  # (user_id, bucket) -> [timestamps]  (in-memory; resets on restart)
+
+
+def rate(user_id, bucket, limit, window):
+    """Record one action and return True if the user went OVER `limit` in the last `window` seconds."""
+    now = time.time()
+    k = (str(user_id), bucket)
+    q = [t for t in _hits.get(k, ()) if now - t < window]
+    q.append(now)
+    _hits[k] = q
+    return len(q) > limit
+
+
+def acct_age_days(user):
+    try:
+        return (datetime.now(timezone.utc) - user.created_at).days
+    except Exception:
+        return None
+
+
+async def alert(title, user, reason, color=RED, extra=None):
+    """Security log to LOG_CHANNEL: who tried it, their ids, how new the account is, and why it was flagged."""
+    age = acct_age_days(user)
+    fields = [
+        ("User", f"{user.mention}\n`{user}` · `{user.id}`", True),
+        ("Account age", f"{age}d" if age is not None else "—", True),
+        ("What happened", reason, False),
+    ]
+    if extra:
+        fields.append(extra)
+    await log(emb(title, None, color, fields))
+
+
 async def reply(i, embed, **kw):
     if i.response.is_done():
         return await i.followup.send(embed=embed, ephemeral=True, **kw)
@@ -135,8 +170,14 @@ async def on_error(i: discord.Interaction, e: app_commands.AppCommandError):
 # --------------------------------------------------------------------------- redeem (shared by command + modal)
 async def redeem_core(i, license, machokey):
     """Redeem + role + log. Returns (license, None) or (None, error text). Caller must have deferred."""
-    r = await call("redeem", license=license, machokey=machokey, user=i.user.name, discord_id=str(i.user.id))
+    uid = i.user.id
+    r = await call("redeem", license=license, machokey=machokey, user=i.user.name, discord_id=str(uid))
     if "error" in r:
+        # a burst of failed redeems = key guessing / probing stolen keys → flag it
+        if rate(uid, "redeem_fail", 4, 900):
+            await alert("🚨 Repeated redeem failures", i.user,
+                        f"5+ failed /redeem attempts in 15 minutes — possible key guessing.\n"
+                        f"Last key tried: `{str(license)[:40]}`\nServer said: {r['error']}", RED)
         return None, r["error"]
     l = r["license"]
     if ROLE_ID and getattr(i, "guild", None):
@@ -162,8 +203,19 @@ async def do_redeem(i, license, machokey):
 async def send_lua(i):
     """/redeemlua and the panel's Get Lua button. Only Discord accounts that already redeemed an active key get the loader."""
     await i.response.defer(ephemeral=True)
-    r = await call("lua", discord_id=str(i.user.id), user=i.user.name)
+    uid = i.user.id
+    # scraping guard — nobody legitimately needs the loader many times in a row
+    if rate(uid, "lua", 4, 600):
+        await alert("🚨 Possible loader scraping", i.user,
+                    "Asked for the Lua loader more than 4× in 10 minutes — throttled.", RED)
+        return await i.followup.send(embed=err("You're requesting the loader too often. Wait a few minutes, then try again."), ephemeral=True)
+    r = await call("lua", discord_id=str(uid), user=i.user.name)
     if "error" in r:
+        # trying to pull the Lua without an active redeemed key = a theft attempt → log who
+        many = rate(uid, "lua_deny", 3, 900)
+        await alert("🚨 Repeated Lua grab attempts" if many else "⛔ Lua grab denied", i.user,
+                    f"Tried to pull the loader without an active key.\nServer said: {r['error']}",
+                    RED if many else AMBER)
         return await i.followup.send(embed=err(r["error"] + "\nNo key yet? Redeem one with **/redeem** first."), ephemeral=True)
     l, loader = r["license"], r["loader"]
     e = emb("📜 Your Lua is ready", f"**1 · Copy the loader**\n```lua\n{loader}\n```", GREEN, [
@@ -173,10 +225,16 @@ async def send_lua(i):
         ("Script", f"v{r['sha']} · {r['size'] / 1024:.0f} KB" if r.get("sha") else "—", True)])
     if r.get("note"):
         e.add_field(name="📢 Note", value=r["note"][:1000], inline=False)
-    body = "-- Tagapaslang Menu loader\n-- Run in your Macho executor. Your key is read automatically.\n" + loader
+    # watermark every delivered loader so a leaked copy traces back to who pulled it
+    stamp = datetime.now(PHT).strftime("%Y-%m-%d %H:%M")
+    body = (f"-- Tagapaslang Menu loader\n"
+            f"-- Issued to {i.user} ({uid}) on {stamp} PHT\n"
+            f"-- Personal, bound to your Macho key. Do NOT share — every copy is watermarked and traceable.\n"
+            f"-- Run in your Macho executor. Your key is read automatically.\n" + loader)
     f = discord.File(io.BytesIO(body.encode("utf-8")), filename="tagapaslang_loader.lua")
     await i.followup.send(embed=e, file=f, ephemeral=True)
-    await log(emb("📜 Lua claimed", f"{i.user.mention} · `{l['key']}` · {l['plan']}", PURPLE))
+    age = acct_age_days(i.user)
+    await log(emb("📜 Lua claimed", f"{i.user.mention} · `{l['key']}` · {l['plan']}" + (f" · acct {age}d" if age is not None else ""), PURPLE))
 
 
 @tree.command(name="redeemlua", description="Get your menu Lua loader (only for members with a redeemed key)")

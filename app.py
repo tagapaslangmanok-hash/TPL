@@ -790,20 +790,170 @@ MachoIsolatedInject(code)
 """
 
 
+# --------------------------------------------------------------------------- security log -> #logs (Discord webhook)
+SECLOG_WEBHOOK = os.environ.get("SECLOG_WEBHOOK", "").strip()  # Discord webhook URL for your private #logs channel
+_geo_cache = {}   # ip -> (geo dict, ts)
+_open_seen = {}   # machokey -> {"ips": set(), "ts": {ip: last_logged}}
+
+
+def client_ip(req):
+    return req.headers.get("X-Forwarded-For", req.remote or "").split(",")[0].strip()
+
+
+def _mask(s):
+    s = str(s or "")
+    return s if len(s) <= 8 else s[:4] + "…" + s[-4:]
+
+
+async def geo_lookup(session, ip):
+    """Best-effort city-level geo. Returns {} on any failure — telemetry must never break a request.
+    Note: this sends the user's IP to ip-api.com (keyless, rate-limited). Swap for a local GeoLite2 db if unwanted."""
+    if not ip or ip.startswith(("127.", "10.", "192.168.", "172.", "::1")):
+        return {}
+    hit = _geo_cache.get(ip)
+    if hit and time.time() - hit[1] < 86400:
+        return hit[0]
+    g = {}
+    try:
+        async with session.get(f"http://ip-api.com/json/{ip}?fields=status,country,regionName,city,isp,proxy,hosting",
+                               timeout=aiohttp.ClientTimeout(total=4)) as r:
+            j = await r.json()
+        if j.get("status") == "success":
+            g = {"country": j.get("country"), "region": j.get("regionName"), "city": j.get("city"),
+                 "isp": j.get("isp"), "vpn": bool(j.get("proxy") or j.get("hosting"))}
+    except Exception:
+        g = {}
+    _geo_cache[ip] = (g, time.time())
+    return g
+
+
+async def seclog_menu_open(app, ip, name, plan, machokey):
+    """Fire-and-forget: log a menu open to #logs with name, IP and location. Never blocks the loader."""
+    if not SECLOG_WEBHOOK:
+        return
+    session = app["http"]
+    seen = _open_seen.setdefault(machokey, {"ips": set(), "ts": {}})
+    new_ip = bool(ip) and ip not in seen["ips"]
+    if not new_ip and time.time() - seen["ts"].get(ip, 0) < 1800:
+        return  # already logged this account+IP within 30 min — don't spam the channel
+    if ip:
+        seen["ips"].add(ip)
+        seen["ts"][ip] = time.time()
+    try:
+        g = await geo_lookup(session, ip)
+        loc = ", ".join(x for x in (g.get("city"), g.get("region"), g.get("country")) if x) or "unknown"
+        distinct = len(seen["ips"])
+        moved = new_ip and distinct > 1
+        fields = [
+            {"name": "👤 Name", "value": name or "—", "inline": True},
+            {"name": "📦 Plan", "value": plan or "—", "inline": True},
+            {"name": "🔑 Macho key", "value": f"`{_mask(machokey)}`", "inline": True},
+            {"name": "🌐 IP", "value": f"`{ip or '—'}`", "inline": True},
+            {"name": "📍 Location", "value": loc, "inline": True},
+            {"name": "🏢 ISP", "value": (g.get("isp") or "—") + (" ⚠️ VPN/host" if g.get("vpn") else ""), "inline": True},
+        ]
+        if distinct > 1:
+            fields.append({"name": "Distinct IPs on this key", "value": str(distinct) + (" — possible sharing" if distinct > 2 else ""), "inline": False})
+        payload = {"username": "Tagapaslang Security", "embeds": [{
+            "title": "🌍 Key used from a NEW location" if moved else "🖥️ Menu opened",
+            "color": 0xF0B840 if moved else 0x9B6BFF, "fields": fields,
+            "footer": {"text": "Tagapaslang Menu • security log"},
+            "timestamp": datetime.now(timezone.utc).isoformat()}]}
+        async with session.post(SECLOG_WEBHOOK, json=payload, timeout=aiohttp.ClientTimeout(total=8)) as r:
+            await r.read()
+    except Exception as e:
+        print("[seclog]", e)
+
+
+_theft_seen = {}    # (ip, reason) -> last_logged_ts  (so one probe doesn't spam the channel)
+_theft_count = {}   # ip -> deque of attempt timestamps (to escalate repeat offenders)
+
+
+def key_identity(key):
+    """Who a Macho key belongs to, if anyone: (account_name, discord_id).
+    Empty strings when the key is unknown (a true stranger — we have no name for them, only IP/geo)."""
+    if not key:
+        return "", ""
+    for l in store.licenses:
+        if l.get("machokey") == key and l["status"] == "claimed":
+            return l.get("user", ""), str(l.get("discord_id", ""))
+    for x in store.imports:
+        if str(x.get("key")) == key:
+            return x.get("user", ""), ""
+    return "", ""
+
+
+async def seclog_theft(app, ip, reason, key="", name="", ua="", acct="", discord_id=""):
+    """Fire-and-forget RED alert to #logs: someone tried to PULL or DECRYPT the Lua source
+    (opened the loader URL in a browser, used a bad/expired key, or scraped it). The real Lua
+    is never served on these paths, so this logs the attempt without ever leaking the script."""
+    if not SECLOG_WEBHOOK:
+        return
+    session = app["http"]
+    now_t = time.time()
+    q = _theft_count.setdefault(ip or "?", deque(maxlen=60))
+    q.append(now_t)
+    tries = sum(1 for t in q if now_t - t < 900)          # attempts from this IP in the last 15 min
+    last = _theft_seen.get((ip, reason), 0)
+    if now_t - last < 300:
+        return  # same IP + same reason already alerted within 5 min — count it, but don't spam #logs
+    _theft_seen[(ip, reason)] = now_t
+    try:
+        g = await geo_lookup(session, ip)
+        loc = ", ".join(x for x in (g.get("city"), g.get("region"), g.get("country")) if x) or "unknown"
+        hot = tries >= 4
+        # Who the key belongs to: if a real customer's key was used, name + ping them. A stranger's
+        # key maps to nobody — there is no "real name" to show for an IP, only location/ISP below.
+        owner = acct or "— unknown key (no account — stranger)"
+        if discord_id:
+            owner += f"\n<@{discord_id}> · ID `{discord_id}`"
+        fields = [
+            {"name": "🚨 What they tried", "value": reason, "inline": False},
+            {"name": "🧾 Account on this key", "value": owner, "inline": False},
+            {"name": "🔑 Key tried", "value": f"`{_mask(key) or '—'}`", "inline": True},
+            {"name": "🎮 In-game name", "value": name or "—", "inline": True},
+            {"name": "🔁 Attempts (15m)", "value": str(tries) + (" — repeat offender" if hot else ""), "inline": True},
+            {"name": "🌐 IP", "value": f"`{ip or '—'}`", "inline": True},
+            {"name": "📍 Location", "value": loc, "inline": True},
+            {"name": "🏢 ISP", "value": (g.get("isp") or "—") + (" ⚠️ VPN/host" if g.get("vpn") else ""), "inline": True},
+        ]
+        if ua:
+            fields.append({"name": "🧰 Client", "value": f"`{ua[:200]}`", "inline": False})
+        payload = {"username": "Tagapaslang Security", "embeds": [{
+            "title": "🚨 THEFT ATTEMPT — Lua pull blocked" if hot else "⚠️ Unauthorized Lua access attempt",
+            "description": "Someone tried to **pull or decrypt the menu source**. The real Lua was **NOT** served — "
+                           "it's only ever sent wire-encrypted to an authorized Macho key.",
+            "color": 0xE03131 if hot else 0xF08C00, "fields": fields,
+            "footer": {"text": "Tagapaslang Menu • theft watch"},
+            "timestamp": datetime.now(timezone.utc).isoformat()}]}
+        async with session.post(SECLOG_WEBHOOK, json=payload, timeout=aiohttp.ClientTimeout(total=8)) as r:
+            await r.read()
+    except Exception as e:
+        print("[seclog-theft]", e)
+
+
 async def raw_script(req):
     """Loader endpoint: MachoIsolatedInject(MachoWebRequest(URL?key=..)). Only active keys receive the script."""
     key = req.query.get("key", "").strip()[:64]
     hd = req.headers
+    ip = client_ip(req)
+    ua = hd.get("User-Agent", "")
+    nm = (store.presence.get(key) or {}).get("name", "") if key else ""
+    acct, did = key_identity(key)  # who the key belongs to (customer name + Discord id), empty for a stranger's key
     if hd.get("Sec-Fetch-Mode") or hd.get("Sec-Fetch-Dest") or "text/html" in hd.get("Accept", ""):
-        # a web browser (like opening the URL in Chrome) - the in-game loader never sends these headers
+        # a web browser (opening the URL in Chrome to read/steal the source) — the in-game loader never sends these
+        asyncio.create_task(seclog_theft(req.app, ip, "Opened the loader URL in a web browser to read the source", key, nm, ua, acct, did))
         return web.Response(status=404, text="Not found", content_type="text/plain", headers={"Cache-Control": "no-store"})
     h = store.holder(key) if key else None
     if h and h[3]:  # per-key throttle against scraping: 12 fetches / minute
         q = raw_hits.setdefault(key, deque(maxlen=12))
         if len(q) == 12 and time.time() - q[0] < 60:
+            asyncio.create_task(seclog_theft(req.app, ip, "Scraping: hammering the loader (over 12 pulls/min)", key, nm, ua, acct, did))
             return lua_msg("Too many loads. Wait a minute and try again.")
         q.append(time.time())
     if not h or not h[3]:
+        why = "Pulled the loader with a key that has no access" if not h else "Pulled the loader with an expired / suspended key"
+        asyncio.create_task(seclog_theft(req.app, ip, why, key, nm, ua, acct, did))
         return lua_msg("Key not authorized - get a license first." if not h else "Your key expired or is suspended.")
     if not store.script:
         return lua_msg("Script is not published yet. Try again later.")
@@ -815,6 +965,7 @@ async def raw_script(req):
         return lua_msg("Your loader is outdated. Run /redeemlua in Discord to get the new one.")
     store.loads.append({"user": h[0], "ts": time.time()})
     store.ping(key, "")  # show the user online the moment the script loads; the menu heartbeat keeps it live
+    asyncio.create_task(seclog_menu_open(req.app, client_ip(req), h[0], h[1], key))  # -> #logs: name, IP, location
     resp = web.Response(text=body, content_type="text/plain", charset="utf-8", headers={"Cache-Control": "no-store"})
     resp.enable_compression()
     return resp
